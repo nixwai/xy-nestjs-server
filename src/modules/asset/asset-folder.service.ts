@@ -11,6 +11,8 @@ import { AuthorizationService } from '../authorization/authorization.service.js'
 import { PermissionCode } from '../authorization/constants/index.js';
 import { ASSET_FOLDER_REPOSITORY } from './repositories/index.js';
 import type { AssetFolderRepository } from './repositories/index.js';
+import { ASSET_IMAGE_REPOSITORY } from './repositories/index.js';
+import type { AssetImageRepository } from './repositories/index.js';
 import type {
   AssetFolderCreateRequest,
   AssetFolderItem,
@@ -28,6 +30,7 @@ export class AssetFolderService {
   /** 创建当前实例。 */
   constructor(
     @Inject(ASSET_FOLDER_REPOSITORY) private readonly folders: AssetFolderRepository,
+    @Inject(ASSET_IMAGE_REPOSITORY) private readonly images: AssetImageRepository,
     @Inject(AuthorizationService) private readonly authorization: AuthorizationService,
     @Inject(AdminService) private readonly admins: AdminService
   ) {}
@@ -103,7 +106,7 @@ export class AssetFolderService {
   }
 
   /**
-   * 软删除文件夹，仅允许删除空文件夹。
+   * 软删除文件夹；文件夹下的直属素材图片会一并软删除。
    *
    * @param actorId - 当前操作者管理员 ID。
    * @param id - 目标文件夹 ID。
@@ -115,7 +118,7 @@ export class AssetFolderService {
     await this.assertCrossOwnerPermission(actorId, current.ownerId);
     const children = await this.folders.listChildren(id);
     if (children.length > 0) throw new ConflictException('文件夹包含子文件夹，请先删除子文件夹');
-
+    await this.images.softDeleteByFolderId(id);
     await this.folders.softDelete(id);
     return null;
   }

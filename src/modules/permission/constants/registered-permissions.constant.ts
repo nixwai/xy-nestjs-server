@@ -66,7 +66,42 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
       {
         code: PermissionCode.ASSET_FOLDER_DELETE,
         name: '删除文件夹',
-        description: '删除空素材文件夹',
+        description: '删除素材文件夹及其直属图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ASSET_IMAGE_READ,
+        name: '查看素材图片',
+        description: '查看当前文件夹直属的素材图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ASSET_IMAGE_UPLOAD,
+        name: '上传素材图片',
+        description: '向有权访问的素材文件夹上传图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ASSET_IMAGE_UPDATE,
+        name: '编辑素材图片',
+        description: '重命名有权访问的素材图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ASSET_IMAGE_DELETE,
+        name: '删除素材图片',
+        description: '删除有权访问的素材图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ASSET_IMAGE_MOVE,
+        name: '移动素材图片',
+        description: '调整有权访问的素材图片所属文件夹',
         isAssignable: true,
         isProtected: false
       }
