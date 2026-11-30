@@ -52,7 +52,7 @@ function createService(options: { repository?: Partial<AssetFolderRepository>; p
         : null
     ) as unknown as AdminService['findById']
   };
-  const images: Partial<AssetImageRepository> = { countByFolderId: vi.fn().mockResolvedValue(0) };
+  const images: Partial<AssetImageRepository> = { softDeleteByFolderId: vi.fn().mockResolvedValue(undefined) };
   return {
     service: new AssetFolderService(
       repository as AssetFolderRepository,
@@ -111,11 +111,13 @@ describe('素材文件夹领域规则', () => {
     await expect(nonEmpty.service.softDelete('1', 'folder-1')).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('拒绝删除仍有直属素材图片的文件夹', async () => {
-    const images: Partial<AssetImageRepository> = { countByFolderId: vi.fn().mockResolvedValue(1) };
+  it('删除文件夹时会一并软删除直属素材图片', async () => {
+    const softDeleteByFolderId = vi.fn().mockResolvedValue(undefined);
+    const images: Partial<AssetImageRepository> = { softDeleteByFolderId };
     const repository: Partial<AssetFolderRepository> = {
       findById: vi.fn().mockResolvedValue(folder),
-      listChildren: vi.fn().mockResolvedValue([])
+      listChildren: vi.fn().mockResolvedValue([]),
+      softDelete: vi.fn().mockResolvedValue(undefined)
     };
     const authorization: Partial<AuthorizationService> = {
       hasPermission: vi.fn().mockResolvedValue(true)
@@ -130,7 +132,9 @@ describe('素材文件夹领域规则', () => {
       admins as AdminService
     );
 
-    await expect(service.softDelete('1', 'folder-1')).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.softDelete('1', 'folder-1')).resolves.toBeNull();
+    expect(softDeleteByFolderId).toHaveBeenCalledWith('folder-1');
+    expect(repository.softDelete).toHaveBeenCalledWith('folder-1');
   });
 
   it('无权限读取全部树和修改他人文件夹时拒绝', async () => {

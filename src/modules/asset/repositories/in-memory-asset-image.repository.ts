@@ -90,9 +90,11 @@ export class InMemoryAssetImageRepository implements AssetImageRepository {
     return [...this.items.values()].filter(item => !this.deletedIds.has(item.id));
   }
 
-  /** 统计直属文件夹中的有效图片数量。 */
-  async countByFolderId(folderId: string): Promise<number> {
-    return this.activeItems().filter(item => item.folderId === folderId).length;
+  /** 软删除文件夹中的全部直属图片。 */
+  async softDeleteByFolderId(folderId: string): Promise<void> {
+    for (const item of this.activeItems()) {
+      if (item.folderId === folderId) this.deletedIds.add(item.id);
+    }
   }
 
   /** 创建素材图片记录。 */

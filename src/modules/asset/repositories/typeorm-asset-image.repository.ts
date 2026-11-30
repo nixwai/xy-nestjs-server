@@ -134,9 +134,9 @@ export class TypeOrmAssetImageRepository implements AssetImageRepository {
     return this.toRecord(await this.images.save(updated));
   }
 
-  /** 统计直属文件夹中的有效图片数量。 */
-  countByFolderId(folderId: string): Promise<number> {
-    return this.images.count({ where: { folderId } });
+  /** 软删除文件夹中的全部直属图片。 */
+  async softDeleteByFolderId(folderId: string): Promise<void> {
+    await this.images.softDelete({ folderId });
   }
 
   /** 创建素材图片记录。 */

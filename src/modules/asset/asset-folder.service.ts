@@ -106,20 +106,19 @@ export class AssetFolderService {
   }
 
   /**
-   * 软删除文件夹，仅允许删除空文件夹。
+   * 软删除文件夹；文件夹下的直属素材图片会一并软删除。
    *
    * @param actorId - 当前操作者管理员 ID。
    * @param id - 目标文件夹 ID。
    * @throws NotFoundException 文件夹不存在。
-   * @throws ConflictException 文件夹仍有子文件夹或直属素材图片。
+   * @throws ConflictException 文件夹仍有子文件夹。
    */
   async softDelete(actorId: string, id: string): Promise<null> {
     const current = await this.requireFolder(id);
     await this.assertCrossOwnerPermission(actorId, current.ownerId);
     const children = await this.folders.listChildren(id);
     if (children.length > 0) throw new ConflictException('文件夹包含子文件夹，请先删除子文件夹');
-    if ((await this.images.countByFolderId(id)) > 0) throw new ConflictException('文件夹包含素材图片，请先移除图片');
-
+    await this.images.softDeleteByFolderId(id);
     await this.folders.softDelete(id);
     return null;
   }

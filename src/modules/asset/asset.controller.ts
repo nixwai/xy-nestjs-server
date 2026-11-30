@@ -61,7 +61,7 @@ export class AssetController {
     return this.folders.update(admin.sub, body.id, body);
   }
 
-  /** 软删除空文件夹。 */
+  /** 软删除文件夹及其直属素材图片。 */
   @Post('soft-delete')
   @RequirePermission(PermissionCode.ASSET_FOLDER_DELETE)
   @ApiOperation({ summary: '删除素材文件夹' })

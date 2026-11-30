@@ -66,7 +66,7 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
       {
         code: PermissionCode.ASSET_FOLDER_DELETE,
         name: '删除文件夹',
-        description: '删除空素材文件夹',
+        description: '删除素材文件夹及其直属图片',
         isAssignable: true,
         isProtected: false
       },

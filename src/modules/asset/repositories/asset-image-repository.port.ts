@@ -26,8 +26,8 @@ export interface AssetImageRepository {
   softDelete(id: string): Promise<void>;
   /** 修改图片所属文件夹。 */
   move(id: string, folderId: string, ownerId: string): Promise<AssetImageRecord>;
-  /** 统计直属文件夹中的有效图片数量。 */
-  countByFolderId(folderId: string): Promise<number>;
+  /** 软删除文件夹中的全部直属图片。 */
+  softDeleteByFolderId(folderId: string): Promise<void>;
   /** 创建素材图片记录。 */
   create(input: AssetImageCreateInput): Promise<AssetImageRecord>;
 }
