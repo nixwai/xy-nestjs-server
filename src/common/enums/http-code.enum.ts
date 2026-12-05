@@ -21,6 +21,12 @@ export enum HttpCode {
   /** 请求与当前资源状态冲突。 */
   CONFLICT = 40900,
 
+  /** 文章当前版本已变化，发布前需要重新确认。 */
+  ARTICLE_VERSION_CONFLICT = 40901,
+
+  /** 草稿已被其他编辑页面更新。 */
+  ARTICLE_DRAFT_REVISION_CONFLICT = 40902,
+
   /** 请求参数无法通过业务校验。 */
   UNPROCESSABLE_ENTITY = 42200,
 

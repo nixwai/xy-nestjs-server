@@ -106,6 +106,68 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
         isProtected: false
       }
     ]
+  },
+  {
+    category: 'article',
+    name: '文章管理',
+    permissions: [
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_READ,
+        name: '查看文章分类',
+        description: '查询公共文章分类',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_CREATE,
+        name: '创建文章分类',
+        description: '新增公共文章分类',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_UPDATE,
+        name: '编辑文章分类',
+        description: '编辑公共文章分类名称与排序',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_DELETE,
+        name: '删除文章分类',
+        description: '删除没有当前文章或草稿引用的分类',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_READ,
+        name: '查看文章',
+        description: '查询公共文章和版本以及本人的草稿',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_EDIT,
+        name: '编辑文章',
+        description: '编辑公共文章、维护本人草稿并上传文章图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_PUBLISH,
+        name: '发布文章',
+        description: '将本人草稿发布为新的文章版本',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_STATUS,
+        name: '文章上下架',
+        description: '切换文章上下架状态且不生成新版本',
+        isAssignable: true,
+        isProtected: false
+      }
+    ]
   }
 ];
 

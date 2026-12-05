@@ -20,6 +20,22 @@ export const REGISTERED_MENUS: readonly RegisteredMenu[] = [
     isRootOnly: false,
     children: [
       {
+        menuKey: 'operation-article-category',
+        title: '文章分类',
+        path: '/operation-management/article-category',
+        order: 2,
+        permissionCode: PermissionCode.ARTICLE_CATEGORY_READ,
+        isRootOnly: false
+      },
+      {
+        menuKey: 'operation-article',
+        title: '文章列表',
+        path: '/operation-management/article',
+        order: 3,
+        permissionCode: PermissionCode.ARTICLE_READ,
+        isRootOnly: false
+      },
+      {
         menuKey: 'operation-asset',
         title: '素材管理',
         path: '/operation-management/asset',

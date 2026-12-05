@@ -54,7 +54,11 @@ export function applyEnvironmentOverrides(baseConfig: ConfigRecord, environment:
   return mergeConfig(baseConfig, {
     app: {
       environment: nodeEnvironment,
-      port: readNumber(environment.PORT ?? environment.APP_PORT, baseConfigValue(baseConfig, ['app', 'port'], 3000))
+      port: readNumber(environment.PORT ?? environment.APP_PORT, baseConfigValue(baseConfig, ['app', 'port'], 3000)),
+      jsonBodyLimit: readNumber(
+        environment.APP_JSON_BODY_LIMIT,
+        baseConfigValue(baseConfig, ['app', 'jsonBodyLimit'], 2113536)
+      )
     },
     cors: {
       origins: readOrigins(environment.CORS_ORIGINS, baseConfigValue(baseConfig, ['cors', 'origins'], []))

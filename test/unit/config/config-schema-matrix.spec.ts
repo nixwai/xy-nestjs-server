@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApplicationConfigSchema } from '#/config/config.validation.js';
 
 const baseApplicationConfig = {
-  app: { environment: 'test', port: 3000, globalPrefix: 'api' },
+  app: { environment: 'test', port: 3000, globalPrefix: 'api', jsonBodyLimit: 2113536 },
   cors: { origins: ['http://localhost:9527'] },
   database: { enabled: false, host: '', port: 3306, username: '', password: '', database: '', synchronize: false },
   jwt: { secret: 'test-only-secret-with-at-least-32-chars', accessTokenExpiresIn: '15m', refreshTokenExpiresIn: '7d' },

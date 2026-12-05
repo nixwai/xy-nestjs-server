@@ -2,3 +2,6 @@ strictDepBuilds: true
 allowBuilds:
   '@scarf/scarf': false
   esbuild: true
+overrides:
+  '@nestjs/platform-express@12.2.0>multer': '2.5.0'
+  'express@5.3.0>body-parser': '2.4.0'

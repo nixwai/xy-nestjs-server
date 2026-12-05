@@ -2,6 +2,7 @@ app:
   environment: development
   port: 3000
   globalPrefix: api
+  jsonBodyLimit: 2113536
 cors:
   origins: []
 database:

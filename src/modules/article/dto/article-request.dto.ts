@@ -1,0 +1,119 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  Allow,
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf
+} from 'class-validator';
+import { ARTICLE_BODY_LIMIT } from '../constants/article.constant.js';
+
+const idPattern = /^[1-9][0-9]{0,19}$/;
+
+/** 按主键定位文章领域资源。 */
+export class ArticleIdDto {
+  /** 目标记录主键。 */
+  @ApiProperty({ type: String, pattern: idPattern })
+  @IsString({ message: '记录 ID 必须为字符串' })
+  @Matches(idPattern, { message: '记录 ID 必须为正整数字符串' })
+  id!: string;
+}
+
+/** 创建空草稿，不接收客户端声明的拥有者。 */
+export class ArticleDraftCreateDto {}
+
+/** 打开当前版本或指定历史版本对应的个人草稿。 */
+export class ArticleDraftOpenDto {
+  /** 正式文章主键。 */
+  @ApiProperty({ type: String, pattern: idPattern })
+  @IsString({ message: '文章 ID 必须为字符串' })
+  @Matches(idPattern, { message: '文章 ID 必须为正整数字符串' })
+  articleId!: string;
+  /** 指定历史来源；未传时沿用个人草稿或打开当前版本。 */
+  @ApiPropertyOptional({ type: String, nullable: true, pattern: idPattern })
+  @IsOptional()
+  @IsString({ message: '版本 ID 必须为字符串' })
+  @Matches(idPattern, { message: '版本 ID 必须为正整数字符串' })
+  sourceVersionId?: string | null;
+}
+
+/** 对草稿指定修订执行操作。 */
+export class ArticleDraftRevisionDto extends ArticleIdDto {
+  /** 编辑页最后读取的草稿修订号。 */
+  @ApiProperty({ type: Number, minimum: 0 })
+  @IsInt({ message: '草稿修订号必须为整数' })
+  @Min(0, { message: '草稿修订号不能小于0' })
+  @Max(2147483647, { message: '草稿修订号超出允许范围' })
+  revision!: number;
+}
+
+/** 明确确认后用指定历史快照替换个人草稿。 */
+export class ArticleDraftResetDto extends ArticleDraftRevisionDto {
+  /** 属于同一篇文章的来源版本主键。 */
+  @ApiProperty({ type: String, pattern: idPattern })
+  @IsString({ message: '版本 ID 必须为字符串' })
+  @Matches(idPattern, { message: '版本 ID 必须为正整数字符串' })
+  sourceVersionId!: string;
+}
+
+/** 全量保存一份指定修订的个人草稿。 */
+export class ArticleDraftSaveDto extends ArticleDraftRevisionDto {
+  /** 草稿标题，可暂不填写。 */
+  @ApiProperty({ type: String, maxLength: 40 })
+  @IsString({ message: '标题必须为字符串' })
+  @MaxLength(40, { message: '标题不能超过40个字符' })
+  title!: string;
+  /** 草稿摘要。 */
+  @ApiProperty({ type: String, maxLength: 100 })
+  @IsString({ message: '摘要必须为字符串' })
+  @MaxLength(100, { message: '摘要不能超过100个字符' })
+  summary!: string;
+  /** 草稿分类，未选择时显式传 null。 */
+  @ApiProperty({ type: String, nullable: true, pattern: idPattern })
+  @ValidateIf((_object, value: unknown) => value !== null)
+  @IsString({ message: '分类 ID 必须为字符串或null' })
+  @Matches(idPattern, { message: '分类 ID 必须为正整数字符串' })
+  categoryId!: string | null;
+  /** 文章上传接口返回的封面地址。 */
+  @ApiProperty({ type: String, nullable: true, maxLength: 2048 })
+  @ValidateIf((_object, value: unknown) => value !== null)
+  @IsString({ message: '封面地址必须为字符串或null' })
+  @MaxLength(2048, { message: '封面地址过长' })
+  coverUrl!: string | null;
+  /** 编辑器生成的正文 HTML。 */
+  @ApiProperty({ type: String, maxLength: ARTICLE_BODY_LIMIT })
+  @IsString({ message: '正文必须为字符串' })
+  @MaxLength(ARTICLE_BODY_LIMIT, { message: '正文 HTML 不能超过1 MiB' })
+  bodyHtml!: string;
+}
+
+/** 将草稿发布到编辑者明确确认过的当前版本之上。 */
+export class ArticlePublishDto extends ArticleDraftRevisionDto {
+  /** 确认时的文章当前版本；首次发布显式传 null。 */
+  @ApiProperty({ type: String, nullable: true, pattern: idPattern })
+  @ValidateIf((_object, value: unknown) => value !== null)
+  @IsString({ message: '当前版本 ID 必须为字符串或null' })
+  @Matches(idPattern, { message: '当前版本 ID 必须为正整数字符串' })
+  expectedCurrentVersionId!: string | null;
+}
+
+/** 切换正式文章上下架状态，不产生发布版本。 */
+export class ArticleStatusDto extends ArticleIdDto {
+  /** 目标上架状态。 */
+  @ApiProperty({ type: Boolean })
+  @IsBoolean({ message: '上下架状态必须为布尔值' })
+  isOnline!: boolean;
+}
+
+/** 上传一张文章封面或正文图片。 */
+export class ArticleImageUploadDto {
+  /** JPG 或 PNG 图片文件。 */
+  @ApiProperty({ type: 'string', format: 'binary' })
+  @Allow()
+  file!: string;
+}

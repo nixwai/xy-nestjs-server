@@ -1,0 +1,122 @@
+import type { MigrationInterface, QueryRunner } from 'typeorm';
+
+const activeMarkerExpression = 'IF(`deleted_at` IS NULL,1,NULL)';
+const blankMarkerExpression =
+  "IF(`article_id` IS NULL AND `title`='' AND `summary`='' AND `body_html`='' AND `category_id` IS NULL AND `cover_url` IS NULL,1,NULL)";
+
+const createCategoryTable = `CREATE TABLE \`article_category\` (
+  \`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`name\` varchar(128) COLLATE utf8mb4_bin NOT NULL,
+  \`sort_order\` int NOT NULL DEFAULT '0',
+  \`created_by\` bigint UNSIGNED NOT NULL,
+  \`created_by_name\` varchar(64) NOT NULL,
+  \`gmt_create\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  \`gmt_modified\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  \`deleted_at\` datetime(3) NULL,
+  \`active_marker\` int GENERATED ALWAYS AS (${activeMarkerExpression}) STORED,
+  UNIQUE INDEX \`uk_article_category_active_name\` (\`name\`, \`active_marker\`),
+  INDEX \`idx_article_category_page\` (\`deleted_at\`, \`sort_order\`, \`id\`),
+  PRIMARY KEY (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+
+const createArticleTable = `CREATE TABLE \`article\` (
+  \`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`title\` varchar(255) NOT NULL,
+  \`category_id\` bigint UNSIGNED NOT NULL,
+  \`current_version_id\` bigint UNSIGNED NULL,
+  \`version\` int UNSIGNED NOT NULL,
+  \`is_online\` tinyint UNSIGNED NOT NULL DEFAULT '0',
+  \`created_by\` bigint UNSIGNED NOT NULL,
+  \`created_by_name\` varchar(64) NOT NULL,
+  \`gmt_create\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  \`published_by\` bigint UNSIGNED NOT NULL,
+  \`published_by_name\` varchar(64) NOT NULL,
+  \`published_at\` datetime(3) NOT NULL,
+  \`online_changed_by\` bigint UNSIGNED NOT NULL,
+  \`online_changed_by_name\` varchar(64) NOT NULL,
+  \`online_changed_at\` datetime(3) NOT NULL,
+  INDEX \`idx_article_page\` (\`published_at\`, \`id\`),
+  INDEX \`idx_article_category_id\` (\`category_id\`),
+  PRIMARY KEY (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+
+const createVersionTable = `CREATE TABLE \`article_version\` (
+  \`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`article_id\` bigint UNSIGNED NOT NULL,
+  \`version\` int UNSIGNED NOT NULL,
+  \`title\` varchar(255) NOT NULL,
+  \`summary\` text NOT NULL,
+  \`category_id\` bigint UNSIGNED NOT NULL,
+  \`category_name\` varchar(128) NOT NULL,
+  \`cover_url\` text NOT NULL,
+  \`body_html\` longtext NOT NULL,
+  \`source_version_id\` bigint UNSIGNED NULL,
+  \`published_from_draft_id\` bigint UNSIGNED NOT NULL,
+  \`published_by\` bigint UNSIGNED NOT NULL,
+  \`published_by_name\` varchar(64) NOT NULL,
+  \`published_at\` datetime(3) NOT NULL,
+  UNIQUE INDEX \`uk_article_version_article_version\` (\`article_id\`, \`version\`),
+  UNIQUE INDEX \`uk_article_version_published_from_draft\` (\`published_from_draft_id\`),
+  PRIMARY KEY (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+
+const createDraftTable = `CREATE TABLE \`article_draft\` (
+  \`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
+  \`article_id\` bigint UNSIGNED NULL,
+  \`owner_id\` bigint UNSIGNED NOT NULL,
+  \`title\` varchar(255) NOT NULL,
+  \`summary\` text NOT NULL,
+  \`category_id\` bigint UNSIGNED NULL,
+  \`cover_url\` text NULL,
+  \`body_html\` longtext NOT NULL,
+  \`source_version_id\` bigint UNSIGNED NULL,
+  \`base_version_id\` bigint UNSIGNED NULL,
+  \`revision\` int UNSIGNED NOT NULL,
+  \`content_sha1\` char(40) NOT NULL,
+  \`blank_marker\` int GENERATED ALWAYS AS (${blankMarkerExpression}) STORED,
+  \`gmt_create\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  \`gmt_modified\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  UNIQUE INDEX \`uk_article_draft_owner_article\` (\`owner_id\`, \`article_id\`),
+  UNIQUE INDEX \`uk_article_draft_owner_blank\` (\`owner_id\`, \`blank_marker\`),
+  INDEX \`idx_article_draft_owner_page\` (\`owner_id\`, \`gmt_modified\`, \`id\`),
+  INDEX \`idx_article_draft_category_id\` (\`category_id\`),
+  PRIMARY KEY (\`id\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+
+/** 创建支持分类、文章当前状态、历史版本和私有草稿的业务表。 */
+export class CreateArticleTables1794007000000 implements MigrationInterface {
+  /** 迁移标识。 */
+  name = 'CreateArticleTables1794007000000';
+
+  /** 创建业务表及其唯一约束。 */
+  async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(createCategoryTable);
+    await queryRunner.query(
+      'INSERT INTO `typeorm_metadata` (`type`, `schema`, `table`, `name`, `value`) VALUES (?, DATABASE(), ?, ?, ?)',
+      ['GENERATED_COLUMN', 'article_category', 'active_marker', activeMarkerExpression]
+    );
+    await queryRunner.query(createArticleTable);
+    await queryRunner.query(createVersionTable);
+    await queryRunner.query(createDraftTable);
+    await queryRunner.query(
+      'INSERT INTO `typeorm_metadata` (`type`, `schema`, `table`, `name`, `value`) VALUES (?, DATABASE(), ?, ?, ?)',
+      ['GENERATED_COLUMN', 'article_draft', 'blank_marker', blankMarkerExpression]
+    );
+  }
+
+  /** 移除文章业务表和对应的生成列定义。 */
+  async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query('DROP TABLE `article_draft`');
+    await queryRunner.query('DROP TABLE `article_version`');
+    await queryRunner.query('DROP TABLE `article`');
+    await queryRunner.query('DROP TABLE `article_category`');
+    await queryRunner.query(
+      'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `schema` = DATABASE() AND `table` = ? AND `name` = ?',
+      ['GENERATED_COLUMN', 'article_draft', 'blank_marker']
+    );
+    await queryRunner.query(
+      'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `schema` = DATABASE() AND `table` = ? AND `name` = ?',
+      ['GENERATED_COLUMN', 'article_category', 'active_marker']
+    );
+  }
+}

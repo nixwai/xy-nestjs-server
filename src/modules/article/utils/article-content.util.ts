@@ -1,0 +1,126 @@
+import { BadRequestException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import DOMPurify from 'isomorphic-dompurify';
+import type { ArticleContent } from '../types/article.types.js';
+import {
+  ARTICLE_BODY_LIMIT,
+  ARTICLE_HTML_ATTRIBUTES,
+  ARTICLE_HTML_TAGS,
+  ARTICLE_SUMMARY_LIMIT,
+  ARTICLE_TITLE_LIMIT
+} from '../constants/article.constant.js';
+
+const contentClasses = new Set([
+  'image',
+  'image-inline',
+  'image-style-align-left',
+  'image-style-align-center',
+  'image-style-align-right',
+  'image-style-side',
+  'table'
+]);
+
+/** 仅接受文章上传目录中的完整图片地址。 */
+export function isArticleImageUrl(value: string, imagePrefix: string): boolean {
+  try {
+    const image = new URL(value);
+    const prefix = new URL(imagePrefix);
+    return (
+      ['https:', 'http:'].includes(image.protocol) &&
+      image.origin === prefix.origin &&
+      image.pathname.startsWith(prefix.pathname) &&
+      image.pathname.length > prefix.pathname.length &&
+      !image.username &&
+      !image.password &&
+      !image.search &&
+      !image.hash
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** 清除富文本中的脚本、外部图片和非白名单样式，保留基础排版。 */
+export function sanitizeArticleHtml(html: string, imagePrefix: string): string {
+  const fragment = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ARTICLE_HTML_TAGS,
+    ALLOWED_ATTR: ARTICLE_HTML_ATTRIBUTES,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):)/i,
+    RETURN_DOM_FRAGMENT: true
+  });
+  if (!fragment) return '';
+  for (const element of fragment.querySelectorAll('*')) {
+    cleanPresentation(element);
+    if (element.tagName === 'IMG' && !isArticleImageUrl(element.getAttribute('src') ?? '', imagePrefix))
+      element.remove();
+    if (element.tagName === 'A') {
+      element.setAttribute('rel', 'noopener noreferrer');
+      if (element.getAttribute('target') !== '_blank') element.removeAttribute('target');
+    }
+  }
+  const container = fragment.ownerDocument.createElement('div');
+  container.append(fragment);
+  return container.innerHTML;
+}
+
+function cleanPresentation(element: Element): void {
+  const alignment = element
+    .getAttribute('style')
+    ?.match(/^\s*text-align\s*:\s*(left|center|right|justify)\s*;?\s*$/i)?.[1];
+  element.removeAttribute('style');
+  if (alignment) element.setAttribute('style', `text-align: ${alignment.toLowerCase()};`);
+  const classes = [...element.classList].filter(value => contentClasses.has(value));
+  element.removeAttribute('class');
+  if (classes.length) element.setAttribute('class', classes.join(' '));
+  for (const name of ['width', 'height', 'colspan', 'rowspan', 'start']) {
+    const value = element.getAttribute(name);
+    if (value !== null && !/^[1-9]\d{0,4}$/.test(value)) element.removeAttribute(name);
+  }
+}
+
+/** 校验草稿字段与图片来源，并返回不修改输入对象的干净内容。 */
+export function normalizeArticleContent(input: ArticleContent, imagePrefix: string): ArticleContent {
+  if (typeof input.title !== 'string' || Array.from(input.title).length > ARTICLE_TITLE_LIMIT)
+    throw new BadRequestException('标题不能超过40个字符');
+  if (typeof input.summary !== 'string' || Array.from(input.summary).length > ARTICLE_SUMMARY_LIMIT)
+    throw new BadRequestException('摘要不能超过100个字符');
+  if (typeof input.bodyHtml !== 'string' || Buffer.byteLength(input.bodyHtml, 'utf8') > ARTICLE_BODY_LIMIT)
+    throw new BadRequestException('正文 HTML 不能超过1 MiB');
+  if (
+    input.coverUrl !== null &&
+    (typeof input.coverUrl !== 'string' || !isArticleImageUrl(input.coverUrl, imagePrefix))
+  )
+    throw new BadRequestException('封面必须使用文章上传的图片');
+  const bodyHtml = sanitizeArticleHtml(input.bodyHtml, imagePrefix);
+  if (Buffer.byteLength(bodyHtml, 'utf8') > ARTICLE_BODY_LIMIT)
+    throw new BadRequestException('清理后的正文 HTML 不能超过1 MiB');
+  return {
+    title: input.title.trim(),
+    summary: input.summary.trim(),
+    categoryId: input.categoryId,
+    coverUrl: input.coverUrl,
+    bodyHtml
+  };
+}
+
+/** 计算归一化内容的稳定指纹，用于识别内容未变化的重复保存。 */
+export function hashArticleContent(content: ArticleContent): string {
+  return createHash('sha1')
+    .update(JSON.stringify([content.title, content.summary, content.categoryId, content.coverUrl, content.bodyHtml]))
+    .digest('hex');
+}
+
+/** 发布前要求标题、有效正文、分类与封面全部完整。 */
+export function assertPublishableContent(
+  content: ArticleContent
+): asserts content is ArticleContent & { categoryId: string; coverUrl: string } {
+  const text =
+    DOMPurify.sanitize(content.bodyHtml, { ALLOWED_TAGS: [], ALLOWED_ATTR: [], RETURN_DOM_FRAGMENT: true })
+      ?.textContent ?? '';
+  if (!content.title.replace(/[\p{White_Space}\p{Cf}]/gu, '') || !text.replace(/[\p{White_Space}\p{Cf}]/gu, ''))
+    throw new BadRequestException('请填写文章标题和正文');
+  if (!content.categoryId) throw new BadRequestException('请选择文章分类');
+  if (!content.coverUrl) throw new BadRequestException('请上传文章封面');
+}

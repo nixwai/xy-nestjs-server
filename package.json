@@ -15,7 +15,7 @@
     "lint": "oxlint --type-aware src/ test/ scripts/",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:cov": "vitest run --coverage",
+    "test:cov": "vitest run --coverage --mode coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit",
@@ -41,7 +41,8 @@
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.8",
     "helmet": "^8.3.0",
-    "joi": "^18.3.0",
+    "isomorphic-dompurify": "^4.9.0",
+    "joi": "^18.3.1",
     "js-yaml": "^5.5.0",
     "multer": "^2.5.0",
     "mysql2": "^3.24.6",
@@ -72,6 +73,9 @@
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
   },
   "packageManager": "pnpm@11.20.0",
   "imports": {
