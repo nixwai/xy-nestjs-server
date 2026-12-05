@@ -6,7 +6,7 @@ export type RegisteredPermissionEntry = Omit<RegisteredPermission, 'category'>;
 
 /** 权限分组的注册定义，是权限目录唯一的代码编辑入口。 */
 export interface RegisteredPermissionGroup {
-  /** 权限分类标识，同时作为组内权限编码的首段。 */
+  /** 权限分类标识，按管理后台页面划分，必须是组内权限编码的点分前缀。 */
   category: string;
 
   /** 管理后台展示的分类名称。 */

@@ -2,19 +2,12 @@ import { PermissionCode } from '#/modules/authorization/constants/index.js';
 import type { RegisteredPermission } from '#/modules/authorization/types/permission.types.js';
 import type { RegisteredPermissionGroup } from '../types/registered-permission.types.js';
 
-/** 后端维护的权限注册表，服务启动时据此校验并补齐数据库权限定义。 */
+/** 后端维护的权限注册表，分类按管理后台页面划分，服务启动时据此校验并补齐数据库权限定义。 */
 export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] = [
   {
-    category: 'system',
-    name: '系统管理',
+    category: 'system.user',
+    name: '用户管理',
     permissions: [
-      {
-        code: PermissionCode.AUDIT_READ,
-        name: '查看审计',
-        description: '查看管理员变更审计',
-        isAssignable: true,
-        isProtected: false
-      },
       {
         code: PermissionCode.USER_READ,
         name: '查看用户',
@@ -26,6 +19,19 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
         code: PermissionCode.USER_UPDATE,
         name: '编辑用户',
         description: '更新微信用户展示资料和启用状态',
+        isAssignable: true,
+        isProtected: false
+      }
+    ]
+  },
+  {
+    category: 'system.audit',
+    name: '审计日志',
+    permissions: [
+      {
+        code: PermissionCode.AUDIT_READ,
+        name: '查看审计',
+        description: '查看管理员变更审计',
         isAssignable: true,
         isProtected: false
       }
@@ -108,8 +114,8 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
     ]
   },
   {
-    category: 'article',
-    name: '文章管理',
+    category: 'article.category',
+    name: '文章分类',
     permissions: [
       {
         code: PermissionCode.ARTICLE_CATEGORY_READ,
@@ -138,7 +144,13 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
         description: '删除没有当前文章或草稿引用的分类',
         isAssignable: true,
         isProtected: false
-      },
+      }
+    ]
+  },
+  {
+    category: 'article',
+    name: '文章管理',
+    permissions: [
       {
         code: PermissionCode.ARTICLE_READ,
         name: '查看文章',
