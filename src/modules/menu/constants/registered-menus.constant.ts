@@ -20,19 +20,19 @@ export const REGISTERED_MENUS: readonly RegisteredMenu[] = [
     isRootOnly: false,
     children: [
       {
-        menuKey: 'operation-article-category',
-        title: '文章分类',
-        path: '/operation-management/article-category',
-        order: 2,
-        permissionCode: PermissionCode.ARTICLE_CATEGORY_READ,
-        isRootOnly: false
-      },
-      {
         menuKey: 'operation-article',
         title: '文章列表',
         path: '/operation-management/article',
-        order: 3,
+        order: 1,
         permissionCode: PermissionCode.ARTICLE_READ,
+        isRootOnly: false
+      },
+      {
+        menuKey: 'operation-article-category',
+        title: '文章分类',
+        path: '/operation-management/article-category',
+        order: 1,
+        permissionCode: PermissionCode.ARTICLE_CATEGORY_READ,
         isRootOnly: false
       },
       {
@@ -41,6 +41,19 @@ export const REGISTERED_MENUS: readonly RegisteredMenu[] = [
         path: '/operation-management/asset',
         order: 1,
         permissionCode: PermissionCode.ASSET_FOLDER_READ,
+        isRootOnly: false
+      },
+      /**
+       * 编辑页在导航中隐藏，该菜单只用于按权限下发其路由准入。
+       *
+       * order 必须大于同级可见菜单，否则会成为目录的默认跳转目标。
+       */
+      {
+        menuKey: 'operation-article-edit',
+        title: '文章编辑',
+        path: '/operation-management/article-edit',
+        order: 99,
+        permissionCode: PermissionCode.ARTICLE_EDIT,
         isRootOnly: false
       }
     ]
