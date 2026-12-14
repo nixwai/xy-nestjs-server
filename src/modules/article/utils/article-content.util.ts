@@ -19,6 +19,7 @@ const contentClasses = new Set([
   'image-style-side',
   'table'
 ]);
+const listMarkerClasses = new Set(['ck-list-marker-bold', 'ck-list-marker-italic']);
 
 /** 仅接受文章上传目录中的完整图片地址。 */
 export function isArticleImageUrl(value: string, imagePrefix: string): boolean {
@@ -71,7 +72,9 @@ function cleanPresentation(element: Element): void {
     ?.match(/^\s*text-align\s*:\s*(left|center|right|justify)\s*;?\s*$/i)?.[1];
   element.removeAttribute('style');
   if (alignment) element.setAttribute('style', `text-align: ${alignment.toLowerCase()};`);
-  const classes = [...element.classList].filter(value => contentClasses.has(value));
+  const classes = [...element.classList].filter(
+    name => contentClasses.has(name) || (element.localName === 'li' && listMarkerClasses.has(name))
+  );
   element.removeAttribute('class');
   if (classes.length) element.setAttribute('class', classes.join(' '));
   for (const name of ['width', 'height', 'colspan', 'rowspan', 'start']) {

@@ -405,14 +405,42 @@ describe('文章管理HTTP契约', () => {
       categoryId: draft.categoryId,
       coverUrl,
       bodyHtml:
-        '<h2>标题</h2><p onclick="x()">正文</p><script>secret()</script><img src="https://evil.test/x.png"><img src="https://test.local/images/article/body.png">'
+        '<h1>一级标题</h1><h2>标题</h2><p onclick="x()">正文</p><script>secret()</script><img src="https://evil.test/x.png"><img src="https://test.local/images/article/body.png">'
     });
+    expect(saved.bodyHtml).toContain('<h1>一级标题</h1>');
     expect(saved.bodyHtml).toContain('<h2>标题</h2>');
     expect(saved.bodyHtml).toContain('/images/article/body.png');
     expect(saved.bodyHtml).not.toMatch(/onclick|script|secret|evil.test/);
     const page = await get<{ items: object[] }>('draft/list', { title: draft.title });
     expect(page.items[0]).not.toHaveProperty('bodyHtml');
     expect(page.items[0]).not.toHaveProperty('ownerId');
+  });
+
+  it('新草稿保存、重开和发布保留列表序号的粗体与斜体样式', async () => {
+    const draft = await prepare();
+    const list = '<ol><li class="ck-list-marker-bold ck-list-marker-italic"><strong><i>列表项</i></strong></li></ol>';
+    const bodyHtml = `${list}<p>正文</p>`;
+    const saved = await post<ArticleDraft>('draft/save', {
+      id: draft.id,
+      revision: draft.revision,
+      title: draft.title,
+      summary: draft.summary,
+      categoryId: draft.categoryId,
+      coverUrl: draft.coverUrl,
+      bodyHtml: bodyHtml
+        .replace('ck-list-marker-italic', 'ck-list-marker-italic unrelated')
+        .replace('<p>', '<p class="ck-list-marker-bold">')
+    });
+    expect(saved.bodyHtml).toBe(bodyHtml);
+    expect((await get<ArticleDraft>('draft/detail', { id: saved.id })).bodyHtml).toBe(bodyHtml);
+
+    const published = await post<Published>('publish', {
+      id: saved.id,
+      revision: saved.revision,
+      expectedCurrentVersionId: null
+    });
+    const opened = await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId });
+    expect(opened.draft.bodyHtml).toBe(bodyHtml);
   });
 
   it('允许超过旧100KiB默认容量的合法正文并稳定拒绝超限正文', async () => {

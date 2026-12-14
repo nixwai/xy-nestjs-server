@@ -12,6 +12,7 @@ export const ARTICLE_IMAGE_PREFIX = 'images/article';
 export const ARTICLE_HTML_TAGS = [
   'p',
   'br',
+  'h1',
   'h2',
   'h3',
   'h4',
