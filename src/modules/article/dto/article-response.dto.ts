@@ -39,11 +39,11 @@ export class ArticleSummaryResponseDto {
   @ApiProperty({ type: String, format: 'date-time' }) onlineChangedAt!: Date;
 }
 
-/** 当前发布版本的完整正文内容及上下架状态。 */
+/** 所查询发布版本的完整正文及文章当前上下架状态。 */
 export class ArticleContentResponseDto {
   /** 文章主键。 */
   @ApiProperty({ type: String }) articleId!: string;
-  /** 当前发布版本主键。 */
+  /** 所查询的发布版本主键。 */
   @ApiProperty({ type: String }) versionId!: string;
   /** 递增发布版本号。 */
   @ApiProperty({ type: Number }) version!: number;

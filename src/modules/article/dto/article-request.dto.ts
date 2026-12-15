@@ -24,6 +24,16 @@ export class ArticleIdDto {
   id!: string;
 }
 
+/** 按文章 ID 查询当前或指定的发布版本正文。 */
+export class ArticleContentQueryDto extends ArticleIdDto {
+  /** 发布版本主键，未传时查询当前发布版本。 */
+  @ApiPropertyOptional({ type: String, pattern: idPattern, description: '发布版本 ID；不传则查询当前版本' })
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsString({ message: '版本 ID 必须为字符串' })
+  @Matches(idPattern, { message: '版本 ID 必须为正整数字符串' })
+  versionId?: string;
+}
+
 /** 创建空草稿，不接收客户端声明的拥有者。 */
 export class ArticleDraftCreateDto {}
 

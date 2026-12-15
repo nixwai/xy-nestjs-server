@@ -113,9 +113,9 @@ export type ArticleDraft = Omit<ArticleDraftRecord, 'ownerId' | 'contentSha1'> &
 /** 不含摘要、封面及正文的草稿列表记录。 */
 export type ArticleDraftSummary = Omit<ArticleDraft, 'summary' | 'coverUrl' | 'bodyHtml'>;
 
-/** 已发布文章当前版本的完整内容与上下架状态。 */
+/** 发布版本的完整内容与文章当前上下架状态。 */
 export type ArticlePublishedContent = Omit<ArticleVersionRecord, 'id' | 'publishedFromDraftId'> & {
-  /** 当前版本主键。 */
+  /** 所查询的发布版本主键。 */
   versionId: string;
 } & Pick<ArticleRecord, 'isOnline' | 'onlineChangedBy' | 'onlineChangedByName' | 'onlineChangedAt'>;
 

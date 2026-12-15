@@ -35,6 +35,18 @@ describe('文章接口公开文档契约', () => {
     expect(JSON.stringify(draft)).not.toContain('passwordHash');
   });
 
+  it('正文查询保留必传文章 ID，并公开可选的字符串版本 ID', () => {
+    const schema = { type: 'string', pattern: '^[1-9][0-9]{0,19}$' };
+    const parameters = document.paths['/api/article/content']?.get?.parameters;
+    expect(parameters).toHaveLength(2);
+    expect(parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ in: 'query', name: 'id', required: true, schema }),
+        expect.objectContaining({ in: 'query', name: 'versionId', required: false, schema })
+      ])
+    );
+  });
+
   it('分类可选更新字段保留非空类型，文章响应公开上下架操作人与正文契约', () => {
     const category = document.components?.schemas?.ArticleCategoryUpdateDto;
     expect(category).toMatchObject({

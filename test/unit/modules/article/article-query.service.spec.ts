@@ -299,6 +299,46 @@ describe('ArticleQueryService 公开查询行为', () => {
     expect(record).toEqual(article({ isOnline: false }));
   });
 
+  it('content 使用历史快照的发布字段、分类和 OSS 地址，同时保留文章当前上下架状态', async () => {
+    const { service, store, categories } = await createService();
+    const record = Object.freeze(
+      publishedVersion({
+        id: '100',
+        version: 1,
+        categoryId: '12',
+        coverUrl: '/images/old-cover.jpg',
+        bodyHtml: '<p>历史正文</p><img src="/images/shared/old.png">',
+        sourceVersionId: null,
+        publishedBy: '2',
+        publishedByName: 'first-publisher',
+        publishedAt: new Date('2026-12-01T00:00:00.000Z')
+      })
+    );
+    store.findArticle.mockResolvedValue(article({ isOnline: false }));
+    store.findVersion.mockImplementation(async (articleId, versionId) =>
+      articleId === record.articleId && versionId === record.id ? record : null
+    );
+    categories.findById.mockResolvedValue({ id: '12', name: '历史版本分类' });
+
+    await expect(service.content('31', '100')).resolves.toMatchObject({
+      articleId: '31',
+      versionId: '100',
+      version: 1,
+      bodyHtml: '<p>历史正文</p><img src="https://new.test.local/media/images/shared/old.png">',
+      categoryId: '12',
+      categoryName: '历史版本分类',
+      coverUrl: 'https://new.test.local/media/images/old-cover.jpg',
+      sourceVersionId: null,
+      publishedBy: '2',
+      publishedByName: 'first-publisher',
+      publishedAt: new Date('2026-12-01T00:00:00.000Z'),
+      isOnline: false,
+      onlineChangedByName: 'operator'
+    });
+    expect(store.findVersion).toHaveBeenCalledExactlyOnceWith('31', '100');
+    expect(categories.findById).toHaveBeenCalledExactlyOnceWith('12');
+  });
+
   it.each([null, article({ currentVersionId: null })])('content 拒绝不存在或尚无正式版本的文章', async record => {
     const { service, store, categories } = await createService();
     store.findArticle.mockResolvedValue(record);

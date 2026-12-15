@@ -672,7 +672,7 @@ describe('文章管理HTTP契约', () => {
     });
   });
 
-  it('发布后读取当前版本正文，下架后仍可读取且不暴露内部字段', async () => {
+  it('不传版本 ID 时读取当前发布正文且不暴露内部字段', async () => {
     const { published } = await publishPrepared();
     const content = await get<Content>('content', { id: published.articleId });
     expect(content).toMatchObject({
@@ -686,27 +686,70 @@ describe('文章管理HTTP契约', () => {
     });
     expect(content.categoryName).not.toBe('分类已删除');
     expect(content).not.toHaveProperty('publishedFromDraftId');
-    await post('status', { id: published.articleId, isOnline: false });
-    await expect(get<Content>('content', { id: published.articleId })).resolves.toMatchObject({
-      isOnline: false,
-      version: 1,
-      bodyHtml: '<p>完整的文章正文</p>'
+  });
+
+  it('只读管理员可读取下架文章的历史快照，不传版本 ID 仍读取当前正文', async () => {
+    const { draft, published } = await publishPrepared();
+    const currentDraft = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
+    const saved = await post<ArticleDraft>('draft/save', {
+      id: currentDraft.id,
+      revision: currentDraft.revision,
+      title: '更新后的标题',
+      summary: currentDraft.summary,
+      categoryId: currentDraft.categoryId,
+      coverUrl,
+      bodyHtml: '<p>更新后的正文</p>'
     });
-    const missing = await request(app.getHttpServer())
-      .get('/api/article/content')
-      .set('Authorization', `Bearer ${tokens.alice}`)
-      .query({ id: '999999' });
-    expect(missing.body.code).toBe(40400);
-    const invalid = await request(app.getHttpServer())
-      .get('/api/article/content')
-      .set('Authorization', `Bearer ${tokens.alice}`)
-      .query({ id: 'abc' });
-    expect(invalid.body.code).toBe(40001);
-    const denied = await request(app.getHttpServer())
-      .get('/api/article/content')
-      .set('Authorization', `Bearer ${tokens.outsider}`)
-      .query({ id: published.articleId });
-    expect(denied.body.code).toBe(40300);
+    const current = await post<Published>('publish', {
+      id: saved.id,
+      revision: saved.revision,
+      expectedCurrentVersionId: published.versionId
+    });
+    await post('status', { id: published.articleId, isOnline: false }, 'bob');
+
+    const query = { id: published.articleId, versionId: published.versionId };
+    expect(await get<Content>('content', query, 'reader')).toMatchObject({
+      ...published,
+      title: draft.title,
+      bodyHtml: draft.bodyHtml,
+      isOnline: false,
+      onlineChangedByName: 'article-bob'
+    });
+    expect(await get<Content>('content', { id: query.id }, 'reader')).toMatchObject({
+      ...current,
+      title: saved.title,
+      bodyHtml: saved.bodyHtml,
+      isOnline: false
+    });
+    const read = () => request(app.getHttpServer()).get('/api/article/content').query(query).expect(200);
+    const denied = await read().set('Authorization', `Bearer ${tokens.outsider}`);
+    const anonymous = await read();
+    expect(denied.body).toMatchObject({ code: 40300, data: null });
+    expect(anonymous.body).toMatchObject({ code: 40100, data: null });
+  });
+
+  it('版本 ID 格式无效时返回参数错误，版本不存在或不属于文章时返回相同的业务 404', async () => {
+    const { published } = await publishPrepared();
+    const { published: other } = await publishPrepared('bob');
+    const read = (versionId: string | string[], id = published.articleId) =>
+      request(app.getHttpServer())
+        .get('/api/article/content')
+        .set('Authorization', `Bearer ${tokens.reader}`)
+        .query({ id, versionId })
+        .expect(200);
+
+    for (const versionId of ['', 'abc', '0', '-1', '1.5', '01', '100000000000000000000', ['1', '2']]) {
+      const invalid = await read(versionId);
+      expect(invalid.body).toMatchObject({ code: 40001, data: null });
+    }
+    const invalidArticle = await read(published.versionId, 'abc');
+    expect(invalidArticle.body).toMatchObject({ code: 40001, data: null });
+    const missingArticle = await read(published.versionId, '999999');
+    expect(missingArticle.body).toMatchObject({ code: 40400, message: '文章不存在', data: null });
+    for (const versionId of ['9007199254740993', other.versionId]) {
+      const missing = await read(versionId);
+      expect(missing.body).toMatchObject({ code: 40400, message: '文章版本不存在', data: null });
+    }
   });
 
   it('已存在空白草稿时清空另一篇草稿返回冲突，不产生服务端错误', async () => {

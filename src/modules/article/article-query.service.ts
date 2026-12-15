@@ -45,11 +45,11 @@ export class ArticleQueryService {
     return toPublicArticleSummary(article, category?.name ?? '分类已删除', imagePrefix);
   }
 
-  /** 查询当前发布版本的完整内容，下架文章同样返回。 */
-  async content(id: string): Promise<ArticlePublishedContent> {
+  /** 查询当前或指定发布版本的完整内容，下架文章同样返回。 */
+  async content(id: string, versionId?: string): Promise<ArticlePublishedContent> {
     const article = await this.store.findArticle(id);
     if (!article?.currentVersionId) throw new NotFoundException('文章不存在');
-    const version = await this.store.findVersion(article.id, article.currentVersionId);
+    const version = await this.store.findVersion(article.id, versionId ?? article.currentVersionId);
     if (!version) throw new NotFoundException('文章版本不存在');
     const category = await this.categories.findById(version.categoryId);
     const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);

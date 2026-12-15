@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiExtraModels, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ApiCommonResponses, ApiOkResponseData } from '#/common/decorators/index.js';
 import { CurrentAdmin } from '../auth/admin/decorators/index.js';
 import type { AdminJwtPayload } from '../auth/admin/types/index.js';
@@ -11,7 +11,12 @@ import { ArticleCategoryQueryDto } from '../article-category/dto/article-categor
 import { ArticleCategoryOptionPageResponseDto } from '../article-category/dto/article-category-response.dto.js';
 import { ArticlePublicationService } from './article-publication.service.js';
 import { ArticleQueryDto, ArticleVersionQueryDto } from './dto/article-query.dto.js';
-import { ArticleIdDto, ArticlePublishDto, ArticleStatusDto } from './dto/article-request.dto.js';
+import {
+  ArticleContentQueryDto,
+  ArticleIdDto,
+  ArticlePublishDto,
+  ArticleStatusDto
+} from './dto/article-request.dto.js';
 import {
   ArticleContentResponseDto,
   ArticlePageResponseDto,
@@ -54,14 +59,14 @@ export class ArticleController {
     return this.articles.detail(query.id);
   }
 
-  /** 查询当前发布版本的完整正文内容。 */
+  /** 查询当前或指定发布版本的完整正文。 */
   @Get('content')
   @RequirePermission(PermissionCode.ARTICLE_READ)
-  @ApiQuery({ type: ArticleIdDto })
-  @ApiOperation({ summary: '查询文章当前版本正文' })
+  @ApiExtraModels(ArticleContentQueryDto)
+  @ApiOperation({ summary: '查询文章当前或指定版本正文' })
   @ApiOkResponseData(ArticleContentResponseDto)
-  content(@Query() query: ArticleIdDto) {
-    return this.articles.content(query.id);
+  content(@Query() query: ArticleContentQueryDto) {
+    return this.articles.content(query.id, query.versionId);
   }
 
   /** 查询文章编辑可用的分类选项。 */
