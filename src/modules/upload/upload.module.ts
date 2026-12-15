@@ -28,6 +28,6 @@ import { UploadService } from './upload.service.js';
   ],
   controllers: [UploadController],
   providers: [UploadService, { provide: OBJECT_STORAGE, useClass: AliOssObjectStorage }],
-  exports: [UploadService, OBJECT_STORAGE]
+  exports: [MulterModule, UploadService, OBJECT_STORAGE]
 })
 export class UploadModule {}

@@ -4,7 +4,7 @@ import { IsOptional, IsString, Length, Matches } from 'class-validator';
 /** 单张图片上传请求。 */
 export class UploadImageDto {
   @ApiProperty({ type: 'string', format: 'binary', description: '图片文件。' })
-  file!: string;
+  declare file: string;
 
   @ApiPropertyOptional({ type: String, default: 'other', description: '图片分类，只允许字母、数字、下划线和短横线。' })
   @IsOptional()

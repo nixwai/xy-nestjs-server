@@ -129,6 +129,15 @@ export function normalizeArticleContent(input: ArticleContent, imagePrefix: stri
     throw new BadRequestException('正文 HTML 不能超过1 MiB');
   const coverUrl = typeof input.coverUrl === 'string' ? toArticleImageStoragePath(input.coverUrl, imagePrefix) : null;
   if (input.coverUrl !== null && !coverUrl) throw new BadRequestException('封面必须使用文章上传的图片');
+  if (coverUrl) {
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(coverUrl);
+    } catch {
+      throw new BadRequestException('封面图片路径无效');
+    }
+    if (/\.gif$/i.test(decodedPath)) throw new BadRequestException('封面不支持 GIF 图片');
+  }
   const bodyHtml = sanitizeArticleHtml(input.bodyHtml, imagePrefix);
   if (Buffer.byteLength(bodyHtml, 'utf8') > ARTICLE_BODY_LIMIT)
     throw new BadRequestException('清理后的正文 HTML 不能超过1 MiB');

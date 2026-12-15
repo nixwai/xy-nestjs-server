@@ -1,9 +1,11 @@
 import { PublicBusinessException } from '#/common/errors/index.js';
+import { IMAGE_FORMAT_MISMATCH, IMAGE_FORMAT_NOT_SUPPORTED } from '../upload.constants.js';
 import type { ImageBatchUploadFailure, ImageBatchUploadResult } from '../types/upload-result.type.js';
 
 const SAFE_FAILURE_REASONS = new Set([
   '图片文件不能为空',
-  '仅支持 JPEG、PNG、WebP、GIF 格式的图片',
+  IMAGE_FORMAT_NOT_SUPPORTED,
+  IMAGE_FORMAT_MISMATCH,
   '图片处理失败，请检查文件格式',
   '图片上传失败，请稍后重试',
   '图片上传失败',

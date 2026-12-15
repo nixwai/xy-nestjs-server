@@ -36,7 +36,7 @@ image:
   quality: 75
   maxWidth: 3840
   maxHeight: 2160
-  maxFileSize: 52428800
+  maxFileSize: 31457280
   maxFiles: 50
 throttler:
   ttl: 60000

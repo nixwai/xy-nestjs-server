@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import sharp from 'sharp';
+import { IMAGE_UPLOAD_MAX_BYTES } from '#/config/config.constants.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ADMIN_REPOSITORY } from '#/modules/admin/repositories/admin-repository.port.js';
 import type { AdminRepository } from '#/modules/admin/repositories/admin-repository.port.js';
@@ -174,6 +176,56 @@ describe('素材文件夹管理功能', () => {
       .send({ id: '' })
       .expect(200);
     expect(invalidId.body).toMatchObject({ code: 40001, data: null });
+  });
+
+  it('素材、通用单张和通用批量上传都支持 GIF，并共享相同的单张大小边界', async () => {
+    const folder = await request(app.getHttpServer())
+      .post('/api/asset/folder/create')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ name: '上传大小与格式测试' })
+      .expect(200);
+    const gif = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'blue' } })
+      .gif()
+      .toBuffer();
+    const padded = Buffer.alloc(IMAGE_UPLOAD_MAX_BYTES + 1);
+    gif.copy(padded);
+    const routes = [
+      { path: '/api/upload/image', field: 'file' },
+      { path: '/api/upload/batch-images', field: 'files' },
+      { path: '/api/asset/image/upload', field: 'files', folderId: folder.body.data.id as string }
+    ];
+    for (const route of routes) {
+      const send = (buffer: Buffer) => {
+        const upload = request(app.getHttpServer()).post(route.path).set('Authorization', `Bearer ${ownerToken}`);
+        if (route.folderId) upload.field('folderId', route.folderId);
+        return upload.attach(route.field, buffer, { filename: 'large.gif', contentType: 'image/gif' }).expect(200);
+      };
+      const accepted = await send(padded.subarray(0, IMAGE_UPLOAD_MAX_BYTES));
+      expect(accepted.body.code, `${route.path}: ${JSON.stringify(accepted.body)}`).toBe(0);
+      expect(accepted.body.data.success?.[0] ?? accepted.body.data).toMatchObject({
+        mimeType: 'image/gif',
+        url: expect.stringMatching(/\.gif$/),
+        width: 8,
+        height: 8
+      });
+      const rejected = await send(padded);
+      expect(rejected.body).toMatchObject({ code: 40001, message: '请求内容过大', data: null });
+    }
+
+    const part = padded.subarray(0, 22 * 1024 * 1024);
+    const overBudget = await request(app.getHttpServer())
+      .post('/api/asset/image/upload')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .field('folderId', folder.body.data.id as string)
+      .attach('files', part, 'first.gif')
+      .attach('files', part, 'second.gif')
+      .attach('files', part, 'third.gif')
+      .expect(200);
+    expect(overBudget.body).toMatchObject({
+      code: 40001,
+      message: '本次上传文件总大小不能超过 67108864 字节',
+      data: null
+    });
   });
 
   it('上传图片后仅返回当前文件夹直属素材，并支持分页查询', async () => {

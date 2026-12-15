@@ -112,7 +112,7 @@ export class ArticleStatusDto extends ArticleIdDto {
 
 /** 上传一张文章封面或正文图片。 */
 export class ArticleImageUploadDto {
-  /** JPG 或 PNG 图片文件。 */
+  /** 由 multipart 拦截器读取的单张图片文件。 */
   @ApiProperty({ type: 'string', format: 'binary' })
   @Allow()
   file!: string;

@@ -1,44 +1,45 @@
 import type { Sharp } from 'sharp';
 
-export type SupportedImageFormat = 'jpeg' | 'png' | 'webp' | 'gif';
-export type OutputImageFormat = 'jpeg' | 'png' | 'webp';
-export type ImageFileExtension = 'jpg' | 'png' | 'webp';
+type OutputImageFormat = 'jpeg' | 'png' | 'webp' | 'gif';
+/** 编码输出使用的对象存储扩展名。 */
+export type ImageFileExtension = 'jpg' | 'png' | 'webp' | 'gif';
 
+/** 由实际输入格式选择的输出编码及对象存储元数据。 */
 export interface ImageFormatStrategy {
-  readonly outputFormat: OutputImageFormat;
   readonly extension: ImageFileExtension;
   readonly mimeType: `image/${OutputImageFormat}`;
   readonly apply: (pipeline: Sharp, quality: number) => Sharp;
 }
 
-const jpegStrategy: ImageFormatStrategy = Object.freeze({
-  outputFormat: 'jpeg',
-  extension: 'jpg',
-  mimeType: 'image/jpeg',
-  apply: (pipeline: Sharp, quality: number) => pipeline.jpeg({ quality })
-});
-
-const pngStrategy: ImageFormatStrategy = Object.freeze({
-  outputFormat: 'png',
-  extension: 'png',
-  mimeType: 'image/png',
-  apply: (pipeline: Sharp, quality: number) => pipeline.png({ quality })
-});
-
-const webpStrategy: ImageFormatStrategy = Object.freeze({
-  outputFormat: 'webp',
+const webpStrategy: ImageFormatStrategy = {
   extension: 'webp',
   mimeType: 'image/webp',
-  apply: (pipeline: Sharp, quality: number) => pipeline.webp({ quality })
-});
+  apply: (pipeline, quality) => pipeline.webp({ quality })
+};
 
-export const IMAGE_FORMAT_STRATEGIES: Readonly<Record<SupportedImageFormat, ImageFormatStrategy>> = Object.freeze({
-  jpeg: jpegStrategy,
-  png: pngStrategy,
-  webp: webpStrategy,
-  gif: jpegStrategy
-});
+/** AVIF、TIFF 统一转为适合网页展示的 WebP；GIF 保留动画。 */
+const strategies = {
+  'image/jpeg': {
+    extension: 'jpg',
+    mimeType: 'image/jpeg',
+    apply: (pipeline, quality) => pipeline.jpeg({ quality })
+  },
+  'image/png': {
+    extension: 'png',
+    mimeType: 'image/png',
+    apply: (pipeline, quality) => pipeline.png({ quality })
+  },
+  'image/webp': webpStrategy,
+  'image/avif': webpStrategy,
+  'image/tiff': webpStrategy,
+  'image/gif': {
+    extension: 'gif',
+    mimeType: 'image/gif',
+    apply: pipeline => pipeline.gif()
+  }
+} satisfies Record<string, ImageFormatStrategy>;
 
-export function isSupportedImageFormat(format: string | undefined): format is SupportedImageFormat {
-  return format !== undefined && Object.hasOwn(IMAGE_FORMAT_STRATEGIES, format);
+/** 返回声明格式的编码策略；实际解码结果还需与声明比对。 */
+export function getImageFormatStrategy(mimeType: string): ImageFormatStrategy | undefined {
+  return Object.hasOwn(strategies, mimeType) ? strategies[mimeType as keyof typeof strategies] : undefined;
 }

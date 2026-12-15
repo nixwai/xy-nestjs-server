@@ -15,6 +15,7 @@ import type { PermissionRepository } from '#/modules/permission/repositories/per
 import { PermissionCode } from '#/modules/authorization/constants/index.js';
 import type { ArticleDraft, ArticleSummary } from '#/modules/article/types/article.types.js';
 import type { CategoryRecord } from '#/modules/article-category/types/article-category.types.js';
+import { IMAGE_UPLOAD_MAX_BYTES } from '#/config/config.constants.js';
 import { ARTICLE_BODY_LIMIT } from '#/modules/article/constants/article.constant.js';
 
 interface Published {
@@ -513,7 +514,7 @@ describe('文章管理HTTP契约', () => {
     );
   });
 
-  it('文章图片上传不需要素材目录，校验实际格式和5MiB上限', async () => {
+  it('文章图片上传不需要素材目录，校验实际格式及 30 MiB 上限', async () => {
     const upload = await request(app.getHttpServer())
       .post('/api/article/image/upload')
       .set('Authorization', `Bearer ${tokens.alice}`)
@@ -529,12 +530,68 @@ describe('文章管理HTTP契约', () => {
       .attach('file', Buffer.from('not an image'), { filename: 'fake.png', contentType: 'image/png' })
       .expect(200);
     expect(invalid.body.code).toBe(40001);
-    const large = await request(app.getHttpServer())
-      .post('/api/article/image/upload')
-      .set('Authorization', `Bearer ${tokens.alice}`)
-      .attach('file', Buffer.alloc(5 * 1024 * 1024 + 1), { filename: 'large.png', contentType: 'image/png' })
-      .expect(200);
-    expect(large.body).toMatchObject({ code: 40001, data: null });
+    const paddedImage = Buffer.alloc(IMAGE_UPLOAD_MAX_BYTES + 1);
+    png.copy(paddedImage);
+    for (const route of ['upload', 'upload-cover']) {
+      const accepted = await request(app.getHttpServer())
+        .post(`/api/article/image/${route}`)
+        .set('Authorization', `Bearer ${tokens.alice}`)
+        .attach('file', paddedImage.subarray(0, IMAGE_UPLOAD_MAX_BYTES), {
+          filename: 'exact.png',
+          contentType: 'image/png'
+        })
+        .expect(200);
+      expect(accepted.body.code).toBe(0);
+      const large = await request(app.getHttpServer())
+        .post(`/api/article/image/${route}`)
+        .set('Authorization', `Bearer ${tokens.alice}`)
+        .attach('file', paddedImage, { filename: 'large.png', contentType: 'image/png' })
+        .expect(200);
+      expect(large.body).toMatchObject({ code: 40001, data: null });
+    }
+  });
+
+  it('正文接收 GIF，封面上传及封面字段拒绝引用 GIF', async () => {
+    const gif = await sharp(png).gif().toBuffer();
+    const sendGif = (route: string, contentType = 'image/gif') =>
+      request(app.getHttpServer())
+        .post(`/api/article/image/${route}`)
+        .set('Authorization', `Bearer ${tokens.alice}`)
+        .attach('file', gif, { filename: 'renamed.png', contentType })
+        .expect(200);
+    const body = await sendGif('upload');
+    expect(body.body).toMatchObject({ code: 0, data: { url: expect.stringMatching(/\.gif$/) } });
+    for (const contentType of ['image/gif', 'image/png']) {
+      const cover = await sendGif('upload-cover', contentType);
+      expect(cover.body).toMatchObject({ code: 40001, data: null });
+    }
+    const draft = await post<ArticleDraft>('draft/create', {});
+    const saved = await post<ArticleDraft>('draft/save', {
+      id: draft.id,
+      revision: draft.revision,
+      title: 'GIF 正文',
+      summary: '',
+      categoryId: null,
+      coverUrl: null,
+      bodyHtml: `<p>正文</p><figure class="image"><img src="${body.body.data.url}"></figure>`
+    });
+    expect(saved.bodyHtml).toContain(body.body.data.url);
+    for (const gifUrl of [body.body.data.url, 'https://test.local/images/gif-cover%2EGIF']) {
+      const rejected = await request(app.getHttpServer())
+        .post('/api/article/draft/save')
+        .set('Authorization', `Bearer ${tokens.alice}`)
+        .send({
+          id: draft.id,
+          revision: saved.revision,
+          title: saved.title,
+          summary: saved.summary,
+          categoryId: saved.categoryId,
+          coverUrl: gifUrl,
+          bodyHtml: saved.bodyHtml
+        })
+        .expect(200);
+      expect(rejected.body).toMatchObject({ code: 40001, message: '封面不支持 GIF 图片', data: null });
+    }
   });
 
   it('分类排序缺省和0有效，显式null必须拒绝且不覆盖原值', async () => {

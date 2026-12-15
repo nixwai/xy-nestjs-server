@@ -1,6 +1,7 @@
 import type { ConfigRecord } from '../common/types/index.js';
 import { loadBaseConfig, mergeConfig } from '../common/utils/config.util.js';
 import { isRecord } from '../common/utils/type-guard.util.js';
+import { IMAGE_UPLOAD_MAX_BYTES } from './config.constants.js';
 import { loadEnvironment } from './environment.js';
 import { createApplicationConfigSchema, validateEnvironment } from './config.validation.js';
 import type { ApplicationConfig } from './config.types.js';
@@ -114,9 +115,12 @@ export function applyEnvironmentOverrides(baseConfig: ConfigRecord, environment:
       quality: readNumber(environment.IMAGE_QUALITY, baseConfigValue(baseConfig, ['image', 'quality'], 75)),
       maxWidth: readNumber(environment.IMAGE_MAX_WIDTH, baseConfigValue(baseConfig, ['image', 'maxWidth'], 3840)),
       maxHeight: readNumber(environment.IMAGE_MAX_HEIGHT, baseConfigValue(baseConfig, ['image', 'maxHeight'], 2160)),
-      maxFileSize: readNumber(
-        environment.IMAGE_MAX_FILE_SIZE,
-        baseConfigValue(baseConfig, ['image', 'maxFileSize'], 52428800)
+      maxFileSize: Math.min(
+        IMAGE_UPLOAD_MAX_BYTES,
+        readNumber(
+          environment.IMAGE_MAX_FILE_SIZE,
+          baseConfigValue(baseConfig, ['image', 'maxFileSize'], IMAGE_UPLOAD_MAX_BYTES)
+        )
       ),
       maxFiles: readNumber(environment.IMAGE_MAX_FILES, baseConfigValue(baseConfig, ['image', 'maxFiles'], 50))
     },
@@ -145,7 +149,7 @@ function readString(value: string | undefined, fallback: unknown): string {
 }
 
 /** 读取数值环境变量，并将默认值转换为数字。 */
-function readNumber(value: string | undefined, fallback: unknown): number | string {
+function readNumber(value: string | undefined, fallback: unknown): number {
   return value === undefined ? Number(fallback) : Number(value);
 }
 
