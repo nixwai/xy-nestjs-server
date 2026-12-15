@@ -131,12 +131,10 @@ export class ArticleDraftResponseDto extends ArticleDraftSummaryResponseDto {
   @ApiProperty({ type: String }) bodyHtml!: string;
 }
 
-/** 打开草稿及是否需要确认替换。 */
+/** 打开或创建的个人草稿。 */
 export class ArticleDraftOpenResponseDto {
   /** 当前编辑者的完整草稿。 */
   @ApiProperty({ type: () => ArticleDraftResponseDto }) draft!: ArticleDraftResponseDto;
-  /** 指定的历史版本与已有草稿来源是否不同。 */
-  @ApiProperty({ type: Boolean }) replacementRequired!: boolean;
 }
 
 /** 本次发布的幂等结果。 */

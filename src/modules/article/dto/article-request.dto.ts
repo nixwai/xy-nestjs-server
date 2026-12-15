@@ -37,14 +37,14 @@ export class ArticleContentQueryDto extends ArticleIdDto {
 /** 创建空草稿，不接收客户端声明的拥有者。 */
 export class ArticleDraftCreateDto {}
 
-/** 打开当前版本或指定历史版本对应的个人草稿。 */
+/** 打开本人已有草稿，或从来源版本创建草稿。 */
 export class ArticleDraftOpenDto {
   /** 正式文章主键。 */
   @ApiProperty({ type: String, pattern: idPattern })
   @IsString({ message: '文章 ID 必须为字符串' })
   @Matches(idPattern, { message: '文章 ID 必须为正整数字符串' })
   articleId!: string;
-  /** 指定历史来源；未传时沿用个人草稿或打开当前版本。 */
+  /** 必须为同篇文章的有效版本；新草稿以此为来源，未传时使用文章当前版本。 */
   @ApiPropertyOptional({ type: String, nullable: true, pattern: idPattern })
   @IsOptional()
   @IsString({ message: '版本 ID 必须为字符串' })
@@ -62,7 +62,7 @@ export class ArticleDraftRevisionDto extends ArticleIdDto {
   revision!: number;
 }
 
-/** 明确确认后用指定历史快照替换个人草稿。 */
+/** 用指定版本重置本人草稿，允许恢复当前来源。 */
 export class ArticleDraftResetDto extends ArticleDraftRevisionDto {
   /** 属于同一篇文章的来源版本主键。 */
   @ApiProperty({ type: String, pattern: idPattern })

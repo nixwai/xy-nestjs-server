@@ -63,8 +63,8 @@ export class ArticleDraftService {
     });
   }
 
-  /** 复用本人草稿；指定其他历史版本时告知客户端先取得替换确认。 */
-  async open(actorId: string, input: ArticleDraftOpenDto) {
+  /** 打开本人已有草稿且不覆盖内容；没有草稿时从有效来源版本创建。 */
+  async open(actorId: string, input: ArticleDraftOpenDto): Promise<{ draft: ArticleDraft }> {
     return this.transactions.run(async store => {
       const article = await store.findArticle(input.articleId, true);
       if (!article?.currentVersionId) throw new NotFoundException('文章不存在');
@@ -72,13 +72,7 @@ export class ArticleDraftService {
       const source = await store.findVersion(article.id, sourceId);
       if (!source) throw new NotFoundException('文章版本不存在');
       const existing = await store.findArticleDraft(article.id, actorId);
-      // 草稿已存在
-      if (existing)
-        return {
-          draft: await this.toPublic(existing),
-          replacementRequired: Boolean(input.sourceVersionId && existing.sourceVersionId !== sourceId)
-        };
-      // 创建新草稿
+      if (existing) return { draft: await this.toPublic(existing) };
       const content = await this.fromVersion(source);
       const draft = await store.createDraft({
         ...content,
@@ -89,11 +83,11 @@ export class ArticleDraftService {
         baseVersionId: article.currentVersionId,
         revision: 1
       });
-      return { draft: await this.toPublic(draft), replacementRequired: false };
+      return { draft: await this.toPublic(draft) };
     });
   }
 
-  /** 明确确认后从同篇文章的历史快照重置草稿，并检查旧页面修订。 */
+  /** 用指定版本恢复本人草稿，修订号匹配时即使来源未变也会覆盖内容并递增修订号。 */
   async reset(actorId: string, input: ArticleDraftResetDto): Promise<ArticleDraft> {
     return this.transactions.run(async store => {
       const draft = await this.getDraft(store, actorId, input.id, true);

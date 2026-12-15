@@ -268,14 +268,12 @@ describe('文章管理HTTP契约', () => {
       expectedCurrentVersionId: published.versionId
     });
     const currentDraft = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
-    const historical = await post<{ draft: ArticleDraft; replacementRequired: boolean }>('draft/open', {
+    const historical = await post<{ draft: ArticleDraft }>('draft/open', {
       articleId: published.articleId,
       sourceVersionId: published.versionId
     });
-    expect(historical).toMatchObject({
-      replacementRequired: true,
-      draft: { id: currentDraft.id, sourceVersionId: v2.versionId }
-    });
+    expect(historical).toEqual({ draft: currentDraft });
+    expect(historical.draft.sourceVersionId).toBe(v2.versionId);
     const reset = await post<ArticleDraft>('draft/reset', {
       id: currentDraft.id,
       revision: currentDraft.revision,
@@ -654,22 +652,26 @@ describe('文章管理HTTP契约', () => {
     expect(third).toMatchObject({ title: '', revision: 1 });
   });
 
-  it('重复保存相同内容保持修订号，内容变化后正常递增', async () => {
-    const draft = await prepare();
-    const body = {
-      id: draft.id,
-      revision: draft.revision,
-      title: draft.title,
-      summary: draft.summary,
-      categoryId: draft.categoryId,
-      coverUrl: draft.coverUrl,
-      bodyHtml: draft.bodyHtml
-    };
-
-    expect(await post<ArticleDraft>('draft/save', body)).toMatchObject({ revision: draft.revision });
-    expect(await post<ArticleDraft>('draft/save', { ...body, title: `${draft.title}改` })).toMatchObject({
-      revision: draft.revision + 1
+  it('重复保存不递增修订，重开保留编辑，显式重置才恢复同一来源', async () => {
+    const { published, draft: original } = await publishPrepared();
+    const target = { articleId: published.articleId, sourceVersionId: published.versionId };
+    const opened = await post<{ draft: ArticleDraft }>('draft/open', { articleId: target.articleId });
+    expect(Object.keys(opened)).toEqual(['draft']);
+    const { id, revision, title, summary, categoryId, coverUrl, bodyHtml } = opened.draft;
+    expect(opened.draft).toMatchObject({ ...target, title: original.title, bodyHtml: original.bodyHtml });
+    const body = { id, revision, title, summary, categoryId, coverUrl, bodyHtml };
+    expect(await post<ArticleDraft>('draft/save', body)).toMatchObject({ revision });
+    const changes = { title: `${title}改`, bodyHtml: '<p>编辑正文</p>' };
+    const edited = await post<ArticleDraft>('draft/save', { ...body, ...changes });
+    expect(edited).toMatchObject({ ...changes, revision: revision + 1 });
+    expect(await post<{ draft: ArticleDraft }>('draft/open', target)).toEqual({ draft: edited });
+    const reset = await post<ArticleDraft>('draft/reset', {
+      id,
+      revision: edited.revision,
+      sourceVersionId: target.sourceVersionId
     });
+    expect(reset).toMatchObject({ id, ...target, title, bodyHtml, revision: edited.revision + 1 });
+    expect(await get<ArticleDraft>('draft/detail', { id })).toEqual(reset);
   });
 
   it('不传版本 ID 时读取当前发布正文且不暴露内部字段', async () => {

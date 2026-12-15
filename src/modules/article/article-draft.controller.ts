@@ -61,7 +61,7 @@ export class ArticleDraftController {
     return this.drafts.create(actor.sub);
   }
 
-  /** 打开当前文章或历史版本的个人草稿。 */
+  /** 打开本人已有草稿，或从来源版本创建草稿。 */
   @Post('open')
   @RequirePermission(PermissionCode.ARTICLE_EDIT)
   @ApiOperation({ summary: '打开文章编辑草稿' })
@@ -71,10 +71,10 @@ export class ArticleDraftController {
     return this.drafts.open(actor.sub, body);
   }
 
-  /** 用明确选中的历史版本替换本人草稿。 */
+  /** 用指定版本替换本人草稿内容，支持恢复当前来源。 */
   @Post('reset')
   @RequirePermission(PermissionCode.ARTICLE_EDIT)
-  @ApiOperation({ summary: '从历史版本重置草稿' })
+  @ApiOperation({ summary: '从指定版本重置草稿' })
   @ApiBody({ type: ArticleDraftResetDto })
   @ApiOkResponseData(ArticleDraftResponseDto)
   reset(@CurrentAdmin() actor: AdminJwtPayload, @Body() body: ArticleDraftResetDto) {
