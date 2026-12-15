@@ -18,6 +18,7 @@ function article(changes: Partial<ArticleRecord> = {}): ArticleRecord {
   return {
     id: '31',
     title: '文章标题',
+    coverUrl: '/images/cover.jpg',
     categoryId: '11',
     currentVersionId: '101',
     version: 2,
@@ -123,6 +124,7 @@ describe('ArticleQueryService 公开查询行为', () => {
       ...page,
       items: records.map(record => ({
         ...record,
+        coverUrl: 'https://new.test.local/media/images/cover.jpg',
         categoryName: record.categoryId === '11' ? '当前分类' : record.categoryId === '22' ? '另一个分类' : '分类已删除'
       }))
     });
@@ -131,6 +133,7 @@ describe('ArticleQueryService 公开查询行为', () => {
     const [ids] = categories.findMany.mock.calls[0];
     expect(new Set(ids)).toEqual(new Set(['11', '22', '99']));
     expect(categories.findById).not.toHaveBeenCalled();
+    expect(store.findVersion).not.toHaveBeenCalled();
     expect(page).toEqual(before);
   });
 
@@ -181,7 +184,11 @@ describe('ArticleQueryService 公开查询行为', () => {
     const record = Object.freeze(article({ isOnline: false }));
     store.findArticle.mockResolvedValue(record);
 
-    await expect(service.detail('31')).resolves.toEqual({ ...record, categoryName: '当前分类' });
+    await expect(service.detail('31')).resolves.toEqual({
+      ...record,
+      coverUrl: 'https://new.test.local/media/images/cover.jpg',
+      categoryName: '当前分类'
+    });
 
     expect(categories.findById).toHaveBeenCalledExactlyOnceWith('11');
     expect(record).toEqual(article({ isOnline: false }));
@@ -191,7 +198,11 @@ describe('ArticleQueryService 公开查询行为', () => {
     const { service, categories } = await createService();
     categories.findById.mockResolvedValue(null);
 
-    await expect(service.detail('31')).resolves.toEqual({ ...article(), categoryName: '分类已删除' });
+    await expect(service.detail('31')).resolves.toEqual({
+      ...article(),
+      coverUrl: 'https://new.test.local/media/images/cover.jpg',
+      categoryName: '分类已删除'
+    });
   });
 
   it.each(['31', '47'])('versions 将查询绑定文章 %s 并保留分页与版本概要', async articleId => {

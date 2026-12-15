@@ -23,6 +23,7 @@ const createArticleTable = `CREATE TABLE \`article\` (
   \`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
   \`title\` varchar(255) NOT NULL,
   \`category_id\` bigint UNSIGNED NOT NULL,
+  \`cover_url\` text NOT NULL,
   \`current_version_id\` bigint UNSIGNED NULL,
   \`version\` int UNSIGNED NOT NULL,
   \`is_online\` tinyint UNSIGNED NOT NULL DEFAULT '0',

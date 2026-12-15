@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import DOMPurify from 'isomorphic-dompurify';
-import type { ArticleContent } from '../types/article.types.js';
+import type { ArticleContent, ArticleRecord, ArticleSummary } from '../types/article.types.js';
 import {
   ARTICLE_BODY_LIMIT,
   ARTICLE_HTML_ATTRIBUTES,
@@ -56,6 +56,15 @@ export function sanitizeArticleHtml(html: string, imagePrefix: string): string {
 /** 将无域名图片路径映射为当前环境的访问地址。 */
 export function toPublicArticleImageUrl(path: string, imagePrefix: string): string {
   return `${imagePrefix}${path.slice(articleImagePathPrefix.length)}`;
+}
+
+/** 组装文章摘要，将封面存储路径转换为访问地址。 */
+export function toPublicArticleSummary(
+  article: ArticleRecord,
+  categoryName: string,
+  imagePrefix: string
+): ArticleSummary {
+  return { ...article, categoryName, coverUrl: toPublicArticleImageUrl(article.coverUrl, imagePrefix) };
 }
 
 /** 使用当前环境的访问地址展示正文图片。 */

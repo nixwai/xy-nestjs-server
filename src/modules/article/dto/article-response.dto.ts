@@ -11,6 +11,8 @@ export class ArticleSummaryResponseDto {
   @ApiProperty({ type: String }) categoryId!: string;
   /** 分类名称。 */
   @ApiProperty({ type: String }) categoryName!: string;
+  /** 当前发布封面的完整访问地址。 */
+  @ApiProperty({ type: String, format: 'uri' }) coverUrl!: string;
   /** 当前发布版本主键。 */
   @ApiProperty({ type: String }) currentVersionId!: string;
   /** 递增发布版本号。 */

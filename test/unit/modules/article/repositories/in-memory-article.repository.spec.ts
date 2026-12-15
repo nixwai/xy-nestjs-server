@@ -19,6 +19,7 @@ function articleInput(categoryId = '31'): ArticleCreateInput {
     ...author,
     ...publisher,
     categoryId,
+    coverUrl: '/images/cover.jpg',
     currentVersionId: null,
     title: '现行文章',
     version: 0,

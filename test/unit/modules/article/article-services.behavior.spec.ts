@@ -40,6 +40,7 @@ const makeArticle = () => ({
   title: '标题',
   categoryId: '1',
   currentVersionId: '100',
+  coverUrl: '/images/first.jpg',
   version: 1,
   isOnline: true,
   createdBy: '2',
@@ -143,7 +144,7 @@ describe('文章草稿和发布行为', () => {
 
   it('发布时当前版本变化返回版本冲突码并保留草稿', async () => {
     deps.mocks.findArticle.mockResolvedValue({ ...makeArticle(), currentVersionId: '103', version: 3 });
-    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories);
+    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories, deps.urls);
     const failure = await service
       .publish('2', { id: '10', revision: 2, expectedCurrentVersionId: '100' })
       .catch(error => error as ConflictException);
@@ -155,7 +156,7 @@ describe('文章草稿和发布行为', () => {
   });
 
   it('发布同步切换当前版本、上架并硬删除对应草稿', async () => {
-    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories);
+    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories, deps.urls);
     await expect(service.publish('2', { id: '10', revision: 2, expectedCurrentVersionId: '100' })).resolves.toEqual({
       articleId: '1',
       versionId: '101',
@@ -165,6 +166,7 @@ describe('文章草稿和发布行为', () => {
       '1',
       expect.objectContaining({
         currentVersionId: '101',
+        coverUrl: storedContent().coverUrl,
         version: 2,
         isOnline: true,
         onlineChangedBy: '2',
@@ -177,7 +179,7 @@ describe('文章草稿和发布行为', () => {
 
   it('已成功发布的草稿重试返回同一版本，不重复修改线上状态', async () => {
     deps.mocks.findVersionByDraft.mockResolvedValue(makeVersion());
-    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories);
+    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories, deps.urls);
     await expect(service.publish('2', { id: '10', revision: 2, expectedCurrentVersionId: '100' })).resolves.toEqual({
       articleId: '1',
       versionId: '101',
@@ -249,7 +251,7 @@ describe('文章草稿和发布行为', () => {
   });
 
   it('首次发布建档时写入创建者与上下架操作人快照', async () => {
-    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories);
+    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories, deps.urls);
     deps.mocks.findDraft.mockResolvedValue({ ...makeDraft(), articleId: null });
 
     await expect(
@@ -260,6 +262,7 @@ describe('文章草稿和发布行为', () => {
       expect.objectContaining({
         createdBy: '2',
         createdByName: 'alice',
+        coverUrl: storedContent().coverUrl,
         onlineChangedBy: '2',
         onlineChangedByName: 'alice'
       })
@@ -267,7 +270,7 @@ describe('文章草稿和发布行为', () => {
   });
 
   it('上下架写入操作人快照，不生成版本也不改动当前版本', async () => {
-    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories);
+    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories, deps.urls);
 
     const result = await service.setStatus('2', { id: '1', isOnline: false });
 
@@ -277,11 +280,12 @@ describe('文章草稿和发布行为', () => {
     );
     expect(deps.mocks.createVersion).not.toHaveBeenCalled();
     expect(result).toMatchObject({ id: '1', isOnline: false, onlineChangedBy: '2', categoryName: '分类' });
+    expect(deps.mocks.updateArticle.mock.calls[0]?.[1]).not.toHaveProperty('coverUrl');
     expect(result.onlineChangedAt).toBeInstanceOf(Date);
   });
 
   it('上下架拒绝不存在的管理员与尚无正式版本的文章', async () => {
-    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories);
+    const service = new ArticlePublicationService(deps.store, deps.runner, deps.admins, deps.categories, deps.urls);
     deps.adminMocks.findById.mockResolvedValue(null);
 
     await expect(service.setStatus('9', { id: '1', isOnline: false })).rejects.toThrow('管理员不存在');

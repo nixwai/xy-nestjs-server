@@ -19,6 +19,7 @@ function articleInput() {
   return {
     title: '装配验证',
     categoryId: '31',
+    coverUrl: '/images/cover.jpg',
     currentVersionId: null,
     version: 0,
     isOnline: false,
@@ -71,6 +72,11 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     expect(source.driver.prepareHydratedValue(1, online)).toBe(true);
     expect(source.driver.prepareHydratedValue(0, online)).toBe(false);
     expect(articles.findColumnWithPropertyName('currentVersionId')?.isNullable).toBe(true);
+    expect(articles.findColumnWithPropertyName('coverUrl')).toMatchObject({
+      databaseName: 'cover_url',
+      type: 'text',
+      isNullable: false
+    });
     expect(drafts.findColumnWithPropertyName('articleId')?.isNullable).toBe(true);
     expect(drafts.findColumnWithPropertyName('contentSha1')).toMatchObject({
       type: 'char',
@@ -116,6 +122,7 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     await migration.up(runner);
     const ddl = query.mock.calls.map(([sql]) => sql).filter(sql => sql.startsWith('CREATE TABLE'));
     expect(ddl).toHaveLength(4);
+    expect(ddl.find(sql => sql.startsWith('CREATE TABLE `article`'))).toContain('`cover_url` text NOT NULL');
     expect(ddl.join('\n')).not.toMatch(/\bFOREIGN KEY\b/i);
     expect(ddl.join('\n')).toMatch(
       /`active_marker` int GENERATED ALWAYS AS \(IF\(`deleted_at` IS NULL,1,NULL\)\) STORED/
@@ -215,7 +222,8 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     const [versionSql] = rowsQuery('article_version');
     expect(versionSql).not.toMatch(/`body_html`|`summary`|`cover_url`/);
     const [articleSql, articleParams] = rowsQuery('article');
-    expect(articleSql).not.toMatch(/JOIN|`article_category`/);
+    expect(articleSql).not.toMatch(/\bJOIN\b|\bFROM\s+`article_(?:category|version)`/i);
+    expect(articleSql).toContain('`article`.`cover_url`');
     expect(articleSql).toMatch(/`current_version_id` IS NOT NULL/);
     expect(articleSql).toMatch(/`published_at` >= \?.*`published_at` <= \?/);
     expect(articleParams).toEqual(expect.arrayContaining([false, new Date(publishedAt), new Date(publishedAt)]));
@@ -232,6 +240,7 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
       {
         article_id: articleId,
         article_title: '文章标题',
+        article_cover_url: '/images/shared/cover.jpg',
         article_category_id: '3',
         article_current_version_id: '12',
         article_version: 1,
@@ -251,6 +260,7 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     expect(result.items.find(article => article.id === articleId)).not.toHaveProperty('categoryName');
     expect(result.items.find(article => article.id === articleId)).toMatchObject({
       title: '文章标题',
+      coverUrl: '/images/shared/cover.jpg',
       isOnline: false,
       publishedAt,
       categoryId: '3',

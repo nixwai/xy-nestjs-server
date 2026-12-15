@@ -8,7 +8,7 @@ import type { ArticlePublishedContent } from './types/article.types.js';
 import { ArticleQueryDto } from './dto/article-query.dto.js';
 import type { ArticleVersionQueryDto } from './dto/article-query.dto.js';
 import { ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
-import { toPublicArticleHtml, toPublicArticleImageUrl } from './utils/article-content.util.js';
+import { toPublicArticleHtml, toPublicArticleImageUrl, toPublicArticleSummary } from './utils/article-content.util.js';
 
 /** 查询文章生命周期数据，并通过公开分类服务组装展示信息。 */
 @Injectable()
@@ -27,9 +27,12 @@ export class ArticleQueryService {
     const names = new Map(
       (await this.categories.findMany(page.items.map(item => item.categoryId))).map(item => [item.id, item.name])
     );
+    const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
     return {
       ...page,
-      items: page.items.map(item => ({ ...item, categoryName: names.get(item.categoryId) ?? '分类已删除' }))
+      items: page.items.map(item =>
+        toPublicArticleSummary(item, names.get(item.categoryId) ?? '分类已删除', imagePrefix)
+      )
     };
   }
 
@@ -38,7 +41,8 @@ export class ArticleQueryService {
     const article = await this.store.findArticle(id);
     if (!article?.currentVersionId) throw new NotFoundException('文章不存在');
     const category = await this.categories.findById(article.categoryId);
-    return { ...article, categoryName: category?.name ?? '分类已删除' };
+    const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
+    return toPublicArticleSummary(article, category?.name ?? '分类已删除', imagePrefix);
   }
 
   /** 查询当前发布版本的完整内容，下架文章同样返回。 */

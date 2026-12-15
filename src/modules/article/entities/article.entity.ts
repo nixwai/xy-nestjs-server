@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-/** 文章当前的分类、发布版本、上下线状态及状态变更操作人。 */
+/** 文章当前的发布信息、上下线状态及状态变更操作人。 */
 @Entity({ name: 'article' })
 @Index('idx_article_page', ['publishedAt', 'id'])
 @Index('idx_article_category_id', ['categoryId'])
@@ -16,6 +16,10 @@ export class ArticleEntity {
   /** 当前分类 ID。 */
   @Column({ type: 'bigint', unsigned: true })
   categoryId!: string;
+
+  /** 当前发布版本的封面存储路径。 */
+  @Column({ type: 'text' })
+  coverUrl!: string;
 
   /** 当前发布版本 ID，首次发布事务尚未写入版本时为空。 */
   @Column({ type: 'bigint', unsigned: true, nullable: true })

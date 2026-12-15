@@ -157,6 +157,7 @@ describe('文章管理HTTP契约', () => {
     const article = await get<ArticleSummary>('detail', { id: published.articleId }, 'bob');
     expect(article).toMatchObject({
       title: draft.title,
+      coverUrl,
       currentVersionId: published.versionId,
       version: 1,
       isOnline: true
@@ -171,21 +172,37 @@ describe('文章管理HTTP契约', () => {
     expect(versions.items[0]).not.toHaveProperty('bodyHtml');
   });
 
-  it('上下架不新增版本，下架后发布新版本自动上架', async () => {
-    const { published } = await publishPrepared();
-    const offline = await post<ArticleSummary>('status', { id: published.articleId, isOnline: false });
-    expect(offline).toMatchObject({ isOnline: false, version: 1, currentVersionId: published.versionId });
+  it('仅发布更新列表封面，草稿保存和上下架不改变当前封面', async () => {
+    const { draft, published } = await publishPrepared();
+    const nextCoverUrl = 'https://test.local/images/shared/new-cover.jpg';
+    const getListedArticle = async () => {
+      const { items } = await get<{ items: ArticleSummary[] }>('list', { title: draft.title });
+      return items.find(item => item.id === published.articleId);
+    };
+    expect(await getListedArticle()).toMatchObject({ coverUrl, currentVersionId: published.versionId });
+
     const opened = await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId });
-    const second = await post<Published>('publish', {
+    const saved = await post<ArticleDraft>('draft/save', {
       id: opened.draft.id,
       revision: opened.draft.revision,
+      title: opened.draft.title,
+      summary: opened.draft.summary,
+      categoryId: opened.draft.categoryId,
+      bodyHtml: opened.draft.bodyHtml,
+      coverUrl: nextCoverUrl
+    });
+    const offline = await post<ArticleSummary>('status', { id: published.articleId, isOnline: false });
+    expect(offline).toMatchObject({ isOnline: false, version: 1, currentVersionId: published.versionId, coverUrl });
+    expect(await getListedArticle()).toMatchObject({ coverUrl, isOnline: false });
+
+    const second = await post<Published>('publish', {
+      id: saved.id,
+      revision: saved.revision,
       expectedCurrentVersionId: published.versionId
     });
-    expect(second.version).toBe(2);
-    expect(await get<ArticleSummary>('detail', { id: published.articleId })).toMatchObject({
-      isOnline: true,
-      version: 2
-    });
+    const publishedSummary = { isOnline: true, version: 2, currentVersionId: second.versionId, coverUrl: nextCoverUrl };
+    expect(await getListedArticle()).toMatchObject(publishedSummary);
+    expect(await get<ArticleSummary>('detail', { id: published.articleId })).toMatchObject(publishedSummary);
   });
 
   it('同人同篇并发打开仍只有一份草稿', async () => {

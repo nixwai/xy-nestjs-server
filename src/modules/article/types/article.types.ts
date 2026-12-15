@@ -8,7 +8,7 @@ export interface ArticleContent {
   summary: string;
   /** 所选分类的稳定主键。 */
   categoryId: string | null;
-  /** 已上传封面的完整公开地址。 */
+  /** 封面的无域名存储路径。 */
   coverUrl: string | null;
   /** 经过白名单清理的正文HTML。 */
   bodyHtml: string;
@@ -22,6 +22,8 @@ export interface ArticleRecord {
   title: string;
   /** 所选分类的稳定主键。 */
   categoryId: string;
+  /** 当前发布版本的封面存储路径。 */
+  coverUrl: string;
   /** 当前发布快照主键，首次发布事务中可为空。 */
   currentVersionId: string | null;
   /** 文章内递增的发布序号。 */
@@ -48,7 +50,7 @@ export interface ArticleRecord {
   onlineChangedAt: Date;
 }
 
-/** 带有当前分类名称的文章列表记录。 */
+/** 带有当前分类名称和封面访问地址的文章摘要。 */
 export type ArticleSummary = ArticleRecord & { categoryName: string };
 
 /** 一次发布所产生的不可变内容和归属快照。 */
@@ -63,7 +65,7 @@ export interface ArticleVersionRecord extends ArticleContent {
   categoryId: string;
   /** 分类名称的发布快照。 */
   categoryName: string;
-  /** 已上传封面的完整公开地址。 */
+  /** 封面的无域名存储路径。 */
   coverUrl: string;
   /** 编辑来源的历史版本主键。 */
   sourceVersionId: string | null;
@@ -156,6 +158,7 @@ export type ArticleUpdateInput = Partial<
     ArticleRecord,
     | 'title'
     | 'categoryId'
+    | 'coverUrl'
     | 'currentVersionId'
     | 'version'
     | 'isOnline'

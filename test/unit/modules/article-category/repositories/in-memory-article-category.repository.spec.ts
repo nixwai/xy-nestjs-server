@@ -12,6 +12,7 @@ function articleInput(categoryId: string): ArticleCreateInput {
   return {
     title: '文章',
     categoryId,
+    coverUrl: '/images/cover.jpg',
     currentVersionId: null,
     version: 0,
     isOnline: false,

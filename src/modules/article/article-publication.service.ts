@@ -1,22 +1,25 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ResourceUrlService } from '#/common/services/index.js';
 import { AdminService } from '../admin/admin.service.js';
 import { ArticleCategoryService } from '../article-category/article-category.service.js';
 import { ARTICLE_STORE, ARTICLE_TRANSACTION_RUNNER } from './repositories/article-repository.port.js';
 import type { ArticleStore, ArticleTransactionRunner } from './repositories/article-repository.port.js';
 import type { ArticleDraftRecord, ArticleVersionRecord } from './types/article.types.js';
 import type { ArticlePublishDto, ArticleStatusDto } from './dto/article-request.dto.js';
-import { assertPublishableContent } from './utils/article-content.util.js';
+import { ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
+import { assertPublishableContent, toPublicArticleSummary } from './utils/article-content.util.js';
 import { assertArticleVersion, assertDraftRevision } from './utils/article-state.util.js';
 
 /** 原子发布不可变文章版本并管理文章级上下架状态。 */
 @Injectable()
 export class ArticlePublicationService {
-  /** 注入事务仓储和发布者公共信息。 */
+  /** 注入文章事务、发布者、分类与封面地址服务。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ARTICLE_TRANSACTION_RUNNER) private readonly transactions: ArticleTransactionRunner,
     @Inject(AdminService) private readonly admins: AdminService,
-    @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService
+    @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService,
+    @Inject(ResourceUrlService) private readonly urls: ResourceUrlService
   ) {}
 
   /** 同一草稿的发布重试返回原结果，不会再次发布或更改上下架状态。 */
@@ -55,7 +58,8 @@ export class ArticlePublicationService {
       };
       await store.updateArticle(article.id, changes);
       const category = await this.categories.findById(article.categoryId);
-      return { ...article, ...changes, categoryName: category?.name ?? '分类已删除' };
+      const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
+      return toPublicArticleSummary({ ...article, ...changes }, category?.name ?? '分类已删除', imagePrefix);
     });
   }
 
@@ -80,6 +84,7 @@ export class ArticlePublicationService {
       (await store.createArticle({
         title: content.title,
         categoryId: category.id,
+        coverUrl: content.coverUrl,
         currentVersionId: null,
         version: 0,
         isOnline: false,
@@ -112,6 +117,7 @@ export class ArticlePublicationService {
     return store.updateArticle(version.articleId, {
       title: version.title,
       categoryId: version.categoryId,
+      coverUrl: version.coverUrl,
       currentVersionId: version.id,
       version: version.version,
       isOnline: true,
