@@ -7,7 +7,7 @@ import {
   sanitizeArticleHtml
 } from '#/modules/article/utils/article-content.util.js';
 
-const prefix = 'https://test.local/images/article/';
+const prefix = 'https://test.local/images/';
 const content = () => ({
   title: '文章标题',
   summary: '',
@@ -17,6 +17,21 @@ const content = () => ({
 });
 
 describe('文章富文本边界', () => {
+  it('自有封面和插图保存为无域名路径，不改写链接或文本中的 URL', () => {
+    const base = 'https://cdn.test.local/media/images/';
+    const coverUrl = `${base}cover.jpg`;
+    const imageUrl = `${base}shared/body.png`;
+    const result = normalizeArticleContent(
+      { ...content(), coverUrl, bodyHtml: `<img src="${imageUrl}"><a href="${imageUrl}">${imageUrl}</a>` },
+      base
+    );
+
+    expect(result.coverUrl).toBe('/images/cover.jpg');
+    expect(result.bodyHtml).toBe(
+      `<img src="/images/shared/body.png"><a href="${imageUrl}" rel="noopener noreferrer">${imageUrl}</a>`
+    );
+  });
+
   it('保留基础排版、表格和文章上传图片', () => {
     const html =
       '<h2>标题</h2><p style="text-align:center">正文<strong>加粗</strong><u>下划线</u></p><figure class="table"><table><tbody><tr><td>内容</td></tr></tbody></table></figure><figure class="image"><img src="https://test.local/images/article/body.png" alt="插图"></figure>';
@@ -38,7 +53,7 @@ describe('文章富文本边界', () => {
 
   it('拒绝外部、伪装前缀和内联图片，保留安全文字', () => {
     const sanitized = sanitizeArticleHtml(
-      '<p>文字</p><img src="https://evil.test/a.jpg"><img src="https://test.local.evil.test/images/article/a.jpg"><img src="data:image/png;base64,YQ=="><img src="blob:unsafe">',
+      '<p>文字</p><img src="https://evil.test/a.jpg"><img src="https://test.local.evil.test/images/article/a.jpg"><img src="https://test.local/images-other/not-allowed.jpg"><img src="https://test.local/assets/not-allowed.jpg"><img src="data:image/png;base64,YQ=="><img src="blob:unsafe">',
       prefix
     );
     expect(sanitized).toBe('<p>文字</p>');
@@ -59,7 +74,12 @@ describe('文章富文本边界', () => {
   it('归一化标题并清理正文，不修改调用方对象', () => {
     const input = { ...content(), title: '  标题  ', bodyHtml: '<p onclick="x()">正文</p>' };
     const original = { ...input };
-    expect(normalizeArticleContent(input, prefix)).toEqual({ ...input, title: '标题', bodyHtml: '<p>正文</p>' });
+    expect(normalizeArticleContent(input, prefix)).toEqual({
+      ...input,
+      title: '标题',
+      coverUrl: '/images/cover.jpg',
+      bodyHtml: '<p>正文</p>'
+    });
     expect(input).toEqual(original);
   });
 

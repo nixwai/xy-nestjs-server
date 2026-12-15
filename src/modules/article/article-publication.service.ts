@@ -1,13 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { ResourceUrlService } from '#/common/services/index.js';
 import { AdminService } from '../admin/admin.service.js';
 import { ArticleCategoryService } from '../article-category/article-category.service.js';
 import { ARTICLE_STORE, ARTICLE_TRANSACTION_RUNNER } from './repositories/article-repository.port.js';
 import type { ArticleStore, ArticleTransactionRunner } from './repositories/article-repository.port.js';
 import type { ArticleDraftRecord, ArticleVersionRecord } from './types/article.types.js';
 import type { ArticlePublishDto, ArticleStatusDto } from './dto/article-request.dto.js';
-import { ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
-import { assertPublishableContent, normalizeArticleContent } from './utils/article-content.util.js';
+import { assertPublishableContent } from './utils/article-content.util.js';
 import { assertArticleVersion, assertDraftRevision } from './utils/article-state.util.js';
 
 /** 原子发布不可变文章版本并管理文章级上下架状态。 */
@@ -18,7 +16,6 @@ export class ArticlePublicationService {
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ARTICLE_TRANSACTION_RUNNER) private readonly transactions: ArticleTransactionRunner,
     @Inject(AdminService) private readonly admins: AdminService,
-    @Inject(ResourceUrlService) private readonly urls: ResourceUrlService,
     @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService
   ) {}
 
@@ -69,7 +66,8 @@ export class ArticlePublicationService {
     draft: ArticleDraftRecord,
     input: ArticlePublishDto
   ) {
-    const content = normalizeArticleContent(draft, this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`));
+    const { title, summary, categoryId, coverUrl, bodyHtml } = draft;
+    const content = { title, summary, categoryId, coverUrl, bodyHtml };
     assertPublishableContent(content);
     const existing = draft.articleId ? await store.findArticle(draft.articleId, true) : null;
     if (draft.articleId && !existing?.currentVersionId) throw new NotFoundException('文章不存在');

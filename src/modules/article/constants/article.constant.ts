@@ -6,8 +6,8 @@ export const ARTICLE_SUMMARY_LIMIT = 100;
 export const ARTICLE_BODY_LIMIT = 1024 * 1024;
 /** 文章图片单文件大小上限。 */
 export const ARTICLE_IMAGE_LIMIT = 5 * 1024 * 1024;
-/** 文章图片的独立存储前缀。 */
-export const ARTICLE_IMAGE_PREFIX = 'images/article';
+/** 文章图片上传、保存和读取使用的对象存储目录。 */
+export const ARTICLE_IMAGE_PREFIX = 'images';
 /** 文章富文本允许的结构元素。 */
 export const ARTICLE_HTML_TAGS = [
   'p',

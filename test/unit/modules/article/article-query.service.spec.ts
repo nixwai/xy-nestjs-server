@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ResourceUrlService } from '#/common/services/index.js';
 import { createPageResult } from '#/common/utils/index.js';
 import { ArticleCategoryService } from '#/modules/article-category/article-category.service.js';
 import { ArticleQueryService } from '#/modules/article/article-query.service.js';
@@ -57,8 +58,8 @@ function publishedVersion(changes: Partial<ArticleVersionRecord> = {}): ArticleV
     summary: '摘要',
     categoryId: '11',
     categoryName: '发布时分类',
-    coverUrl: 'https://test.local/cover.jpg',
-    bodyHtml: '<p>发布正文</p>',
+    coverUrl: '/images/cover.jpg',
+    bodyHtml: '<p>发布正文</p><img src="/images/shared/body.png">',
     sourceVersionId: '100',
     publishedFromDraftId: '17',
     publishedBy: '3',
@@ -87,7 +88,8 @@ async function createService() {
     providers: [
       ArticleQueryService,
       { provide: ARTICLE_STORE, useValue: store },
-      { provide: ArticleCategoryService, useValue: categories }
+      { provide: ArticleCategoryService, useValue: categories },
+      { provide: ResourceUrlService, useValue: { toPublicUrl: () => 'https://new.test.local/media/images/' } }
     ]
   }).compile();
   return { service: module.get(ArticleQueryService), store, categories };
@@ -269,8 +271,8 @@ describe('ArticleQueryService 公开查询行为', () => {
       summary: '摘要',
       categoryId: '11',
       categoryName: '当前分类',
-      coverUrl: 'https://test.local/cover.jpg',
-      bodyHtml: '<p>发布正文</p>',
+      coverUrl: 'https://new.test.local/media/images/cover.jpg',
+      bodyHtml: '<p>发布正文</p><img src="https://new.test.local/media/images/shared/body.png">',
       sourceVersionId: '100',
       publishedBy: '3',
       publishedByName: 'publisher',
@@ -309,7 +311,7 @@ describe('ArticleQueryService 公开查询行为', () => {
 
     await expect(service.content('31')).resolves.toMatchObject({
       categoryName: '分类已删除',
-      bodyHtml: '<p>发布正文</p>'
+      bodyHtml: '<p>发布正文</p><img src="https://new.test.local/media/images/shared/body.png">'
     });
   });
 });

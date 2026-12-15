@@ -5,6 +5,8 @@ import { UploadService } from '../upload/upload.service.js';
 import type { UploadImageFile } from '../upload/types/index.js';
 import { ARTICLE_IMAGE_LIMIT, ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
 
+const ARTICLE_IMAGE_CATEGORY = 'article'
+
 /** 上传文章独立图片，不建立素材目录或素材记录。 */
 @Injectable()
 export class ArticleImageService {
@@ -26,7 +28,7 @@ export class ArticleImageService {
     } catch {
       throw new BadRequestException('请选择有效的 JPG、PNG 图片');
     }
-    const image = await this.uploads.uploadImage(file, 'article', ARTICLE_IMAGE_PREFIX);
+    const image = await this.uploads.uploadImage(file, ARTICLE_IMAGE_CATEGORY, ARTICLE_IMAGE_PREFIX);
     const published = this.urls.toPublicResource(image);
     return { url: published.url, width: published.width, height: published.height };
   }

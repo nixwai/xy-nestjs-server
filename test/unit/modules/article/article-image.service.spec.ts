@@ -32,7 +32,7 @@ function imageFile(buffer: Buffer, changes: Partial<UploadImageFile> = {}): Uplo
 
 function uploadResult(changes: Partial<UploadImageResult> = {}): UploadImageResult {
   return {
-    storageKey: 'images/article/image.png',
+    storageKey: 'images/image.png',
     category: 'article',
     mimeType: 'image/png',
     size: 94,
@@ -99,19 +99,19 @@ describe('ArticleImageService 独立文章图片上传', () => {
       const file = Object.freeze(imageFile(buffer, { mimetype, originalname: filename }));
       uploads.uploadImage.mockResolvedValue(
         uploadResult({
-          storageKey: `images/article/image.${extension}`,
+          storageKey: `images/image.${extension}`,
           mimeType: mimetype,
           size: buffer.length
         })
       );
 
       await expect(service.upload(file)).resolves.toEqual({
-        url: `https://cdn.example.com/images/article/image.${extension}`,
+        url: `https://cdn.example.com/images/image.${extension}`,
         width: 3,
         height: 2
       });
 
-      expect(uploads.uploadImage).toHaveBeenCalledExactlyOnceWith(file, 'article', 'images/article');
+      expect(uploads.uploadImage).toHaveBeenCalledExactlyOnceWith(file, 'article', 'images');
       expect(file).toEqual(imageFile(original, { mimetype, originalname: filename }));
     }
   );
@@ -208,12 +208,12 @@ describe('ArticleImageService 独立文章图片上传', () => {
     const file = imageFile(Buffer.concat([png, Buffer.alloc(fiveMiB - png.length)]));
 
     await expect(service.upload(file)).resolves.toEqual({
-      url: 'https://cdn.example.com/images/article/image.png',
+      url: 'https://cdn.example.com/images/image.png',
       width: 3,
       height: 2
     });
 
-    expect(uploads.uploadImage).toHaveBeenCalledExactlyOnceWith(file, 'article', 'images/article');
+    expect(uploads.uploadImage).toHaveBeenCalledExactlyOnceWith(file, 'article', 'images');
   });
 
   it.each([
@@ -228,7 +228,7 @@ describe('ArticleImageService 独立文章图片上传', () => {
 
     await expect(service.upload(file)).rejects.toBe(failure);
 
-    expect(uploads.uploadImage).toHaveBeenCalledExactlyOnceWith(file, 'article', 'images/article');
+    expect(uploads.uploadImage).toHaveBeenCalledExactlyOnceWith(file, 'article', 'images');
   });
 
   it.each([
@@ -244,7 +244,7 @@ describe('ArticleImageService 独立文章图片上传', () => {
 
       expect(storage.put).toHaveBeenCalledTimes(1);
       const [key, content, mimeType] = storage.put.mock.calls[0];
-      expect(key).toMatch(new RegExp(`^images/article/\\d+-[0-9a-f-]+\\.${extension}$`));
+      expect(key).toMatch(new RegExp(`^images/\\d+-[0-9a-f-]+\\.${extension}$`));
       expect(mimeType).toBe(mimetype);
       expect((await sharp(content).metadata()).format).toBe(format);
       expect(result).toEqual({ url: `https://cdn.example.com/${key}`, width: 3, height: 2 });

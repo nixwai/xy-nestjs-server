@@ -13,7 +13,12 @@ import type {
 } from './dto/article-request.dto.js';
 import { ArticleDraftQueryDto } from './dto/article-query.dto.js';
 import { ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
-import { hashArticleContent, normalizeArticleContent } from './utils/article-content.util.js';
+import {
+  hashArticleContent,
+  normalizeArticleContent,
+  toPublicArticleHtml,
+  toPublicArticleImageUrl
+} from './utils/article-content.util.js';
 import { assertDraftRevision } from './utils/article-state.util.js';
 
 /** 创建、恢复和保存仅编辑者本人可访问的文章草稿。 */
@@ -67,11 +72,13 @@ export class ArticleDraftService {
       const source = await store.findVersion(article.id, sourceId);
       if (!source) throw new NotFoundException('文章版本不存在');
       const existing = await store.findArticleDraft(article.id, actorId);
+      // 草稿已存在
       if (existing)
         return {
           draft: await this.toPublic(existing),
           replacementRequired: Boolean(input.sourceVersionId && existing.sourceVersionId !== sourceId)
         };
+      // 创建新草稿
       const content = await this.fromVersion(source);
       const draft = await store.createDraft({
         ...content,
@@ -91,7 +98,7 @@ export class ArticleDraftService {
     return this.transactions.run(async store => {
       const draft = await this.getDraft(store, actorId, input.id, true);
       assertDraftRevision(draft, input.revision);
-      if (!draft.articleId) throw new BadRequestException('新文章草稿不能选择历史版本');
+      if (!draft.articleId) throw new BadRequestException('新文章草稿不能选择历史版本'); // 草稿未发布，不能重置
       const article = await store.findArticle(draft.articleId, true);
       if (!article?.currentVersionId) throw new NotFoundException('文章不存在');
       const source = await store.findVersion(article.id, input.sourceVersionId);
@@ -178,6 +185,7 @@ export class ArticleDraftService {
 
   private async toPublic(draft: ArticleDraftRecord): Promise<ArticleDraft> {
     const category = draft.categoryId ? await this.categories.findById(draft.categoryId) : null;
+    const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
     return {
       id: draft.id,
       articleId: draft.articleId,
@@ -188,8 +196,8 @@ export class ArticleDraftService {
       summary: draft.summary,
       categoryId: draft.categoryId,
       categoryName: category?.name ?? null,
-      coverUrl: draft.coverUrl,
-      bodyHtml: draft.bodyHtml,
+      coverUrl: draft.coverUrl && toPublicArticleImageUrl(draft.coverUrl, imagePrefix),
+      bodyHtml: toPublicArticleHtml(draft.bodyHtml, imagePrefix),
       createdAt: draft.createdAt,
       updatedAt: draft.updatedAt
     };

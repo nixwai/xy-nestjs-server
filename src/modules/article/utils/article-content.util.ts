@@ -6,6 +6,7 @@ import {
   ARTICLE_BODY_LIMIT,
   ARTICLE_HTML_ATTRIBUTES,
   ARTICLE_HTML_TAGS,
+  ARTICLE_IMAGE_PREFIX,
   ARTICLE_SUMMARY_LIMIT,
   ARTICLE_TITLE_LIMIT
 } from '../constants/article.constant.js';
@@ -21,41 +22,67 @@ const contentClasses = new Set([
 ]);
 const listMarkerClasses = new Set(['ck-list-marker-bold', 'ck-list-marker-italic']);
 
-/** 仅接受文章上传目录中的完整图片地址。 */
-export function isArticleImageUrl(value: string, imagePrefix: string): boolean {
+const articleImagePathPrefix = `/${ARTICLE_IMAGE_PREFIX}/`;
+const absoluteArticleUri = /^(?:(?:https?|mailto|tel):)/i;
+const storedArticleUri = new RegExp(`^(?:(?:https?|mailto|tel):|${articleImagePathPrefix})`, 'i');
+
+/** 验证图片属于当前资源域名的图片目录，并去除访问域名和代理前缀。 */
+function toArticleImageStoragePath(value: string, imagePrefix: string): string | null {
   try {
     const image = new URL(value);
     const prefix = new URL(imagePrefix);
-    return (
-      ['https:', 'http:'].includes(image.protocol) &&
-      image.origin === prefix.origin &&
-      image.pathname.startsWith(prefix.pathname) &&
-      image.pathname.length > prefix.pathname.length &&
-      !image.username &&
-      !image.password &&
-      !image.search &&
-      !image.hash
-    );
+    if (
+      !['https:', 'http:'].includes(image.protocol) ||
+      image.origin !== prefix.origin ||
+      !image.pathname.startsWith(prefix.pathname) ||
+      image.pathname.length === prefix.pathname.length ||
+      image.username ||
+      image.password ||
+      image.search ||
+      image.hash
+    )
+      return null;
+    return `${articleImagePathPrefix}${image.pathname.slice(prefix.pathname.length)}`;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** 清除富文本中的脚本、外部图片和非白名单样式，保留基础排版。 */
+/** 清理富文本，并将自有插图的访问地址转换为存储路径。 */
 export function sanitizeArticleHtml(html: string, imagePrefix: string): string {
+  return mapArticleHtmlImages(html, absoluteArticleUri, url => toArticleImageStoragePath(url, imagePrefix));
+}
+
+/** 将无域名图片路径映射为当前环境的访问地址。 */
+export function toPublicArticleImageUrl(path: string, imagePrefix: string): string {
+  return `${imagePrefix}${path.slice(articleImagePathPrefix.length)}`;
+}
+
+/** 使用当前环境的访问地址展示正文图片。 */
+export function toPublicArticleHtml(html: string, imagePrefix: string): string {
+  if (!html.includes(articleImagePathPrefix)) return html;
+  return mapArticleHtmlImages(html, storedArticleUri, path =>
+    path.startsWith(articleImagePathPrefix) ? toPublicArticleImageUrl(path, imagePrefix) : null
+  );
+}
+
+function mapArticleHtmlImages(html: string, allowedUri: RegExp, mapImageUrl: (url: string) => string | null): string {
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ARTICLE_HTML_TAGS,
     ALLOWED_ATTR: ARTICLE_HTML_ATTRIBUTES,
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):)/i,
+    ALLOWED_URI_REGEXP: allowedUri,
     RETURN_DOM_FRAGMENT: true
   });
   if (!fragment) return '';
   for (const element of fragment.querySelectorAll('*')) {
     cleanPresentation(element);
-    if (element.tagName === 'IMG' && !isArticleImageUrl(element.getAttribute('src') ?? '', imagePrefix))
-      element.remove();
+    if (element.tagName === 'IMG') {
+      const src = mapImageUrl(element.getAttribute('src') ?? '');
+      if (src) element.setAttribute('src', src);
+      else element.remove();
+    }
     if (element.tagName === 'A') {
       element.setAttribute('rel', 'noopener noreferrer');
       if (element.getAttribute('target') !== '_blank') element.removeAttribute('target');
@@ -91,11 +118,8 @@ export function normalizeArticleContent(input: ArticleContent, imagePrefix: stri
     throw new BadRequestException('摘要不能超过100个字符');
   if (typeof input.bodyHtml !== 'string' || Buffer.byteLength(input.bodyHtml, 'utf8') > ARTICLE_BODY_LIMIT)
     throw new BadRequestException('正文 HTML 不能超过1 MiB');
-  if (
-    input.coverUrl !== null &&
-    (typeof input.coverUrl !== 'string' || !isArticleImageUrl(input.coverUrl, imagePrefix))
-  )
-    throw new BadRequestException('封面必须使用文章上传的图片');
+  const coverUrl = typeof input.coverUrl === 'string' ? toArticleImageStoragePath(input.coverUrl, imagePrefix) : null;
+  if (input.coverUrl !== null && !coverUrl) throw new BadRequestException('封面必须使用文章上传的图片');
   const bodyHtml = sanitizeArticleHtml(input.bodyHtml, imagePrefix);
   if (Buffer.byteLength(bodyHtml, 'utf8') > ARTICLE_BODY_LIMIT)
     throw new BadRequestException('清理后的正文 HTML 不能超过1 MiB');
@@ -103,7 +127,7 @@ export function normalizeArticleContent(input: ArticleContent, imagePrefix: stri
     title: input.title.trim(),
     summary: input.summary.trim(),
     categoryId: input.categoryId,
-    coverUrl: input.coverUrl,
+    coverUrl,
     bodyHtml
   };
 }

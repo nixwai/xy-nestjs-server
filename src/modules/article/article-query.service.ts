@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ResourceUrlService } from '#/common/services/index.js';
 import { assertDateRange } from '#/common/utils/index.js';
 import { ArticleCategoryService } from '../article-category/article-category.service.js';
 import { ARTICLE_STORE } from './repositories/article-repository.port.js';
@@ -6,14 +7,17 @@ import type { ArticleStore } from './repositories/article-repository.port.js';
 import type { ArticlePublishedContent } from './types/article.types.js';
 import { ArticleQueryDto } from './dto/article-query.dto.js';
 import type { ArticleVersionQueryDto } from './dto/article-query.dto.js';
+import { ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
+import { toPublicArticleHtml, toPublicArticleImageUrl } from './utils/article-content.util.js';
 
 /** 查询文章生命周期数据，并通过公开分类服务组装展示信息。 */
 @Injectable()
 export class ArticleQueryService {
-  /** 注入文章数据访问和分类公开能力。 */
+  /** 注入文章数据访问、分类与图片地址生成能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
-    @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService
+    @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService,
+    @Inject(ResourceUrlService) private readonly urls: ResourceUrlService
   ) {}
 
   /** 分页查询公共文章，包含下架文章且不读取正文。 */
@@ -44,6 +48,7 @@ export class ArticleQueryService {
     const version = await this.store.findVersion(article.id, article.currentVersionId);
     if (!version) throw new NotFoundException('文章版本不存在');
     const category = await this.categories.findById(version.categoryId);
+    const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
     return {
       articleId: version.articleId,
       versionId: version.id,
@@ -52,8 +57,8 @@ export class ArticleQueryService {
       summary: version.summary,
       categoryId: version.categoryId,
       categoryName: category?.name ?? '分类已删除',
-      coverUrl: version.coverUrl,
-      bodyHtml: version.bodyHtml,
+      coverUrl: toPublicArticleImageUrl(version.coverUrl, imagePrefix),
+      bodyHtml: toPublicArticleHtml(version.bodyHtml, imagePrefix),
       sourceVersionId: version.sourceVersionId,
       publishedBy: version.publishedBy,
       publishedByName: version.publishedByName,

@@ -30,7 +30,7 @@ interface Content extends Published {
   isOnline: boolean;
   onlineChangedByName: string;
 }
-const coverUrl = 'https://test.local/images/article/cover.jpg';
+const coverUrl = 'https://test.local/images/cover.jpg';
 
 describe('文章管理HTTP契约', () => {
   let app: INestApplication;
@@ -405,11 +405,12 @@ describe('文章管理HTTP契约', () => {
       categoryId: draft.categoryId,
       coverUrl,
       bodyHtml:
-        '<h1>一级标题</h1><h2>标题</h2><p onclick="x()">正文</p><script>secret()</script><img src="https://evil.test/x.png"><img src="https://test.local/images/article/body.png">'
+        '<h1>一级标题</h1><h2>标题</h2><p onclick="x()">正文</p><script>secret()</script><img src="https://evil.test/x.png"><img src="https://test.local/images/shared/body.png">'
     });
     expect(saved.bodyHtml).toContain('<h1>一级标题</h1>');
     expect(saved.bodyHtml).toContain('<h2>标题</h2>');
-    expect(saved.bodyHtml).toContain('/images/article/body.png');
+    expect(saved.bodyHtml).toContain('src="https://test.local/images/shared/body.png"');
+    expect(saved.coverUrl).toBe(coverUrl);
     expect(saved.bodyHtml).not.toMatch(/onclick|script|secret|evil.test/);
     const page = await get<{ items: object[] }>('draft/list', { title: draft.title });
     expect(page.items[0]).not.toHaveProperty('bodyHtml');
@@ -503,7 +504,7 @@ describe('文章管理HTTP契约', () => {
       .expect(200);
     expect(upload.body.code).toBe(0);
     expect(upload.body.data).toMatchObject({ width: 8, height: 8 });
-    expect(upload.body.data.url).toContain('https://test.local/images/article/');
+    expect(upload.body.data.url).toMatch(/^https:\/\/test\.local\/images\/[^/]+$/);
     expect(upload.body.data).not.toHaveProperty('storageKey');
     const invalid = await request(app.getHttpServer())
       .post('/api/article/image/upload')
