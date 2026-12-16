@@ -30,3 +30,6 @@ export const CONFIG_KEYS = {
   /** 限流配置键。 */
   throttler: 'throttler'
 } as const;
+
+/** 所有图片上传入口共用的单张文件硬上限。 */
+export const IMAGE_UPLOAD_MAX_BYTES = 30 * 1024 * 1024;

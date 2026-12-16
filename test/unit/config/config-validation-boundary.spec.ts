@@ -46,7 +46,7 @@ describe('环境校验边界', () => {
     ).toThrow('生产环境禁止使用占位或测试 JWT 密钥');
     expect(
       createApplicationConfigSchema().validate({
-        app: { environment: 'test', port: 3000, globalPrefix: 'api' },
+        app: { environment: 'test', port: 3000, globalPrefix: 'api', jsonBodyLimit: 2113536 },
         unexpected: true
       }).error
     ).toBeDefined();

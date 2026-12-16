@@ -11,6 +11,7 @@ export function createConfigValidationSchema(): Joi.ObjectSchema {
     NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
     PORT: Joi.number().port(),
     APP_PORT: Joi.number().port(),
+    APP_JSON_BODY_LIMIT: Joi.number().integer().positive(),
     CORS_ORIGINS: Joi.string().allow(''),
     DB_ENABLED: Joi.boolean().truthy('true').falsy('false'),
     DB_HOST: Joi.string().allow(''),
@@ -85,7 +86,8 @@ export function createApplicationConfigSchema(): Joi.ObjectSchema {
     app: Joi.object({
       environment: Joi.string().valid('development', 'test', 'production').required(),
       port: Joi.number().port().required(),
-      globalPrefix: Joi.string().min(1).required()
+      globalPrefix: Joi.string().min(1).required(),
+      jsonBodyLimit: Joi.number().integer().positive().required()
     }).required(),
     cors: Joi.object({
       origins: Joi.array().items(Joi.string().uri()).required()

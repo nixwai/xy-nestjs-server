@@ -16,7 +16,7 @@ import { PermissionCode } from '../authorization/constants/index.js';
 import { UploadService } from '../upload/upload.service.js';
 import type { UploadImageFile } from '../upload/types/upload-image-file.type.js';
 import type { UploadImageResult } from '../upload/types/upload-result.type.js';
-import { UPLOAD_CONCURRENCY } from '../upload/upload.constants.js';
+import { IMAGE_FORMAT_MISMATCH, IMAGE_FORMAT_NOT_SUPPORTED, UPLOAD_CONCURRENCY } from '../upload/upload.constants.js';
 import { ASSET_FOLDER_REPOSITORY } from './repositories/asset-repository.port.js';
 import type { AssetFolderRepository } from './repositories/asset-repository.port.js';
 import { ASSET_IMAGE_REPOSITORY } from './repositories/asset-image-repository.port.js';
@@ -60,7 +60,8 @@ export class AssetImageBatchUploadException extends PublicBusinessException<Asse
 }
 const SAFE_FAILURE_REASON_PREFIXES = [
   '图片文件不能为空',
-  '仅支持 JPEG、PNG、WebP、GIF 格式的图片',
+  IMAGE_FORMAT_NOT_SUPPORTED,
+  IMAGE_FORMAT_MISMATCH,
   '图片处理失败，请检查文件格式',
   '图片上传失败，请稍后重试',
   '图片大小不能超过'

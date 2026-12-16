@@ -1,6 +1,9 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '#/app.module.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { configureHttpBodyParser } from '#/common/http/body-parser.config.js';
+import { ConfigService } from '@nestjs/config';
 import { createStrictValidationPipe } from '#/common/pipes/index.js';
 import { ResourceUrlService } from '#/common/services/resource-url.service.js';
 import { OBJECT_STORAGE } from '#/modules/upload/types/upload-result.type.js';
@@ -17,6 +20,7 @@ export async function createE2eApplication(): Promise<INestApplication> {
     })
     .overrideProvider(ResourceUrlService)
     .useValue({
+      toPublicUrl: (key: string) => `https://test.local/${key}`,
       toPublicResource: <T extends { storageKey: string }>(resource: T) => {
         const { storageKey, ...publicResource } = resource;
         return { ...publicResource, url: `https://test.local/${storageKey}` };
@@ -28,7 +32,8 @@ export async function createE2eApplication(): Promise<INestApplication> {
         })
     })
     .compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  configureHttpBodyParser(app, app.get(ConfigService).getOrThrow<number>('app.jsonBodyLimit'));
   app.setGlobalPrefix('api');
   app.useGlobalPipes(createStrictValidationPipe());
   await app.init();

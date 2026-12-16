@@ -43,6 +43,24 @@ import { TypeOrmAssetImageRepository } from '../modules/asset/repositories/typeo
 import { USER_REPOSITORY } from '../modules/user/repositories/user-repository.port.js';
 import { InMemoryUserRepository } from '../modules/user/repositories/in-memory-user.repository.js';
 import { TypeOrmUserRepository } from '../modules/user/repositories/typeorm-user.repository.js';
+import { ArticleCategoryEntity } from '../modules/article-category/entities/article-category.entity.js';
+import { ArticleDraftEntity } from '../modules/article/entities/article-draft.entity.js';
+import { ArticleEntity } from '../modules/article/entities/article.entity.js';
+import { ArticleVersionEntity } from '../modules/article/entities/article-version.entity.js';
+import { ARTICLE_STORE, ARTICLE_TRANSACTION_RUNNER } from '../modules/article/repositories/article-repository.port.js';
+import { InMemoryArticleRepository } from '../modules/article/repositories/in-memory-article.repository.js';
+import { TypeOrmArticleRepository } from '../modules/article/repositories/typeorm-article.repository.js';
+import { TypeOrmArticleTransactionRunner } from '../modules/article/repositories/typeorm-article-transaction-runner.js';
+import {
+  ARTICLE_CATEGORY_STORE,
+  ARTICLE_CATEGORY_REFERENCES,
+  ARTICLE_CATEGORY_TRANSACTION_RUNNER
+} from '../modules/article-category/repositories/article-category-repository.port.js';
+import { ArticleCategoryReferenceService } from '../modules/article/article-category-reference.service.js';
+import { InMemoryArticleCategoryRepository } from '../modules/article-category/repositories/in-memory-article-category.repository.js';
+import { TypeOrmArticleCategoryRepository } from '../modules/article-category/repositories/typeorm-article-category.repository.js';
+import { TypeOrmArticleCategoryTransactionRunner } from '../modules/article-category/repositories/typeorm-article-category-transaction-runner.js';
+import { MemoryTransactionContext, TypeOrmTransactionContext } from './transactions/index.js';
 
 const databaseEnabled = shouldLoadDatabaseModule();
 const databaseEntities = [
@@ -57,7 +75,11 @@ const databaseEntities = [
   AssetFolderEntity,
   AssetImageEntity,
   UserEntity,
-  UserSessionEntity
+  UserSessionEntity,
+  ArticleCategoryEntity,
+  ArticleDraftEntity,
+  ArticleEntity,
+  ArticleVersionEntity
 ];
 
 /** 统一装配数据库和内存持久化实现。 */
@@ -68,6 +90,7 @@ const databaseEntities = [
     ...(databaseEnabled ? [TypeOrmModule.forFeature(databaseEntities)] : [])
   ],
   providers: [
+    { provide: ARTICLE_CATEGORY_REFERENCES, useClass: ArticleCategoryReferenceService },
     {
       provide: ADMIN_REPOSITORY,
       useClass: databaseEnabled ? TypeOrmAdminRepository : InMemoryAdminRepository
@@ -107,7 +130,24 @@ const databaseEntities = [
     {
       provide: ASSET_IMAGE_REPOSITORY,
       useClass: databaseEnabled ? TypeOrmAssetImageRepository : InMemoryAssetImageRepository
-    }
+    },
+    ...(databaseEnabled
+      ? [
+          TypeOrmTransactionContext,
+          { provide: ARTICLE_CATEGORY_STORE, useClass: TypeOrmArticleCategoryRepository },
+          { provide: ARTICLE_CATEGORY_TRANSACTION_RUNNER, useClass: TypeOrmArticleCategoryTransactionRunner },
+          { provide: ARTICLE_STORE, useClass: TypeOrmArticleRepository },
+          { provide: ARTICLE_TRANSACTION_RUNNER, useClass: TypeOrmArticleTransactionRunner }
+        ]
+      : [
+          MemoryTransactionContext,
+          InMemoryArticleCategoryRepository,
+          { provide: ARTICLE_CATEGORY_STORE, useExisting: InMemoryArticleCategoryRepository },
+          { provide: ARTICLE_CATEGORY_TRANSACTION_RUNNER, useExisting: InMemoryArticleCategoryRepository },
+          InMemoryArticleRepository,
+          { provide: ARTICLE_STORE, useExisting: InMemoryArticleRepository },
+          { provide: ARTICLE_TRANSACTION_RUNNER, useExisting: InMemoryArticleRepository }
+        ])
   ],
   exports: [
     ADMIN_REPOSITORY,
@@ -119,7 +159,12 @@ const databaseEntities = [
     PERMISSION_REPOSITORY,
     MENU_REPOSITORY,
     ASSET_FOLDER_REPOSITORY,
-    ASSET_IMAGE_REPOSITORY
+    ASSET_IMAGE_REPOSITORY,
+    ARTICLE_STORE,
+    ARTICLE_TRANSACTION_RUNNER,
+    ARTICLE_CATEGORY_STORE,
+    ARTICLE_CATEGORY_TRANSACTION_RUNNER,
+    ARTICLE_CATEGORY_REFERENCES
   ]
 })
 export class PersistenceModule {}

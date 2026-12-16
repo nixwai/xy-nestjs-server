@@ -107,6 +107,10 @@ export class GlobalExceptionFilter implements ExceptionFilter<unknown> {
     if (exception instanceof HttpException) {
       return exception.getStatus();
     }
+    if (exception instanceof Error && 'type' in exception) {
+      if (exception.type === 'entity.too.large') return HttpStatus.PAYLOAD_TOO_LARGE;
+      if (exception.type === 'entity.parse.failed') return HttpStatus.BAD_REQUEST;
+    }
     if (exception instanceof DomainNotFoundError) {
       return HttpStatus.NOT_FOUND;
     }

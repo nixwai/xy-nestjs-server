@@ -5,6 +5,8 @@ import type { INestApplication } from '@nestjs/common';
 import { Logger } from '@nestjs/common';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { configureHttpBodyParser } from './common/http/body-parser.config.js';
 import { createStrictValidationPipe } from './common/pipes/index.js';
 import { createSwaggerConfig } from './common/swagger/index.js';
 import type { AppConfig, CorsConfig, SwaggerConfig } from './config/config.types.js';
@@ -29,9 +31,10 @@ export function resolveCorsOrigin(origins: readonly string[]): false | string[] 
  * @returns 已完成全局配置但尚未开始监听端口的应用实例。
  */
 export async function createApplication(): Promise<INestApplication> {
-  const app = await NestFactory.create<INestApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
   const appConfig = configService.getOrThrow<AppConfig>('app');
+  configureHttpBodyParser(app, appConfig.jsonBodyLimit);
   const corsConfig = configService.getOrThrow<CorsConfig>('cors');
   const swaggerConfig = configService.getOrThrow<SwaggerConfig>('swagger');
 

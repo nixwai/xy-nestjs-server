@@ -4,7 +4,7 @@ import { IsOptional, IsString, Length, Matches } from 'class-validator';
 /** 批量图片上传请求。 */
 export class BatchUploadImagesDto {
   @ApiProperty({ type: 'array', items: { type: 'string', format: 'binary' }, description: '图片文件数组。' })
-  files!: string[];
+  declare files: string[];
 
   @ApiPropertyOptional({ type: String, default: 'other', description: '图片分类，只允许字母、数字、下划线和短横线。' })
   @IsOptional()

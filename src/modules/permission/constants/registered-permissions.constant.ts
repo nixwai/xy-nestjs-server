@@ -2,19 +2,12 @@ import { PermissionCode } from '#/modules/authorization/constants/index.js';
 import type { RegisteredPermission } from '#/modules/authorization/types/permission.types.js';
 import type { RegisteredPermissionGroup } from '../types/registered-permission.types.js';
 
-/** 后端维护的权限注册表，服务启动时据此校验并补齐数据库权限定义。 */
+/** 后端维护的权限注册表，分类按管理后台页面划分，服务启动时据此校验并补齐数据库权限定义。 */
 export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] = [
   {
-    category: 'system',
-    name: '系统管理',
+    category: 'system.user',
+    name: '用户管理',
     permissions: [
-      {
-        code: PermissionCode.AUDIT_READ,
-        name: '查看审计',
-        description: '查看管理员变更审计',
-        isAssignable: true,
-        isProtected: false
-      },
       {
         code: PermissionCode.USER_READ,
         name: '查看用户',
@@ -26,6 +19,19 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
         code: PermissionCode.USER_UPDATE,
         name: '编辑用户',
         description: '更新微信用户展示资料和启用状态',
+        isAssignable: true,
+        isProtected: false
+      }
+    ]
+  },
+  {
+    category: 'system.audit',
+    name: '审计日志',
+    permissions: [
+      {
+        code: PermissionCode.AUDIT_READ,
+        name: '查看审计',
+        description: '查看管理员变更审计',
         isAssignable: true,
         isProtected: false
       }
@@ -102,6 +108,74 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
         code: PermissionCode.ASSET_IMAGE_MOVE,
         name: '移动素材图片',
         description: '调整有权访问的素材图片所属文件夹',
+        isAssignable: true,
+        isProtected: false
+      }
+    ]
+  },
+  {
+    category: 'article.category',
+    name: '文章分类',
+    permissions: [
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_READ,
+        name: '查看文章分类',
+        description: '查询公共文章分类',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_CREATE,
+        name: '创建文章分类',
+        description: '新增公共文章分类',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_UPDATE,
+        name: '编辑文章分类',
+        description: '编辑公共文章分类名称与排序',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_CATEGORY_DELETE,
+        name: '删除文章分类',
+        description: '删除没有当前文章或草稿引用的分类',
+        isAssignable: true,
+        isProtected: false
+      }
+    ]
+  },
+  {
+    category: 'article',
+    name: '文章管理',
+    permissions: [
+      {
+        code: PermissionCode.ARTICLE_READ,
+        name: '查看文章',
+        description: '查询公共文章和版本以及本人的草稿',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_EDIT,
+        name: '编辑文章',
+        description: '编辑公共文章、维护本人草稿并上传文章图片',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_PUBLISH,
+        name: '发布文章',
+        description: '将本人草稿发布为新的文章版本',
+        isAssignable: true,
+        isProtected: false
+      },
+      {
+        code: PermissionCode.ARTICLE_STATUS,
+        name: '文章上下架',
+        description: '切换文章上下架状态且不生成新版本',
         isAssignable: true,
         isProtected: false
       }

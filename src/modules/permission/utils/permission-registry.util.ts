@@ -20,15 +20,17 @@ const DECLARED_PERMISSION_CODES: readonly string[] = Object.values(PermissionCod
  * 校验权限注册表自身一致性以及与权限编码常量的双向对应关系。
  *
  * @param groups - 待校验的权限分组注册表。
- * @throws 分类或编码重复、编码与分类不匹配、分配边界冲突、与常量脱节时抛出 BadRequestException。
+ * @throws 分类或编码重复、权限未归入编码所属的最具体分类、分配边界冲突、与常量脱节时抛出 BadRequestException。
  */
 export function validatePermissionRegistry(groups: readonly RegisteredPermissionGroup[]): void {
   const categories = new Set<string>();
-  const codes = new Set<string>();
   for (const group of groups) {
     validateCategory(group, categories);
+  }
+  const codes = new Set<string>();
+  for (const group of groups) {
     for (const permission of group.permissions) {
-      validatePermissionEntry(group.category, permission, codes);
+      validatePermissionEntry(group.category, permission, codes, categories);
     }
   }
   validateDeclaredPermissionCodes(codes);
@@ -80,8 +82,14 @@ function validateCategory(group: RegisteredPermissionGroup, categories: Set<stri
  * @param category - 权限所在分组的分类标识。
  * @param permission - 分组内声明的权限定义。
  * @param codes - 已出现的权限编码集合，校验通过后写入当前编码。
+ * @param categories - 注册表已声明的全部分类标识。
  */
-function validatePermissionEntry(category: string, permission: RegisteredPermissionEntry, codes: Set<string>): void {
+function validatePermissionEntry(
+  category: string,
+  permission: RegisteredPermissionEntry,
+  codes: Set<string>,
+  categories: ReadonlySet<string>
+): void {
   if (!PERMISSION_CODE_PATTERN.test(permission.code)) {
     throw registryError(permission.code, 'code', permission.code, '小写 <分类>.<资源>.<动作> 编码', '修正权限编码');
   }
@@ -89,9 +97,15 @@ function validatePermissionEntry(category: string, permission: RegisteredPermiss
     throw registryError(permission.code, 'code', permission.code, '唯一', '删除重复注册');
   }
   codes.add(permission.code);
-  const codeCategory = permission.code.split('.')[0];
-  if (codeCategory !== category) {
-    throw registryError(permission.code, 'category', category, codeCategory, '将权限移入同首段分类');
+  const owner = findCategoryOwner(permission.code, categories);
+  if (owner !== category) {
+    throw registryError(
+      permission.code,
+      'category',
+      category,
+      owner,
+      owner === null ? '将权限移入与编码前缀一致的分类' : '将权限移入编码所属的更具体分类'
+    );
   }
   if (permission.name === '') {
     throw registryError(permission.code, 'name', permission.name, '非空权限名称', '补齐权限名称');
@@ -99,6 +113,21 @@ function validatePermissionEntry(category: string, permission: RegisteredPermiss
   if (permission.isProtected && permission.isAssignable) {
     throw registryError(permission.code, 'isAssignable', true, false, '受保护权限不得绑定给普通角色');
   }
+}
+
+/**
+ * 在注册分类中查找权限编码的最长匹配前缀。
+ *
+ * @param code - 权限编码。
+ * @param categories - 注册表已声明的全部分类标识。
+ * @returns 编码所属的分类标识；没有任何分类构成其点分前缀时返回 null。
+ */
+function findCategoryOwner(code: string, categories: ReadonlySet<string>): string | null {
+  let owner: string | null = null;
+  for (const category of categories) {
+    if (code.startsWith(`${category}.`) && (owner === null || category.length > owner.length)) owner = category;
+  }
+  return owner;
 }
 
 /**

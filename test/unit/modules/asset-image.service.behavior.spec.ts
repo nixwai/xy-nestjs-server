@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, InternalServerErrorException } from '@nestjs/common';
+import { IMAGE_FORMAT_NOT_SUPPORTED } from '#/modules/upload/upload.constants.js';
 import { describe, expect, it, vi } from 'vitest';
 import { AssetImageBatchUploadException, AssetImageService } from '#/modules/asset/asset-image.service.js';
 import { AssetImageSearchQueryDto } from '#/modules/asset/dto/index.js';
@@ -161,7 +162,7 @@ describe('素材图片领域规则', () => {
     const uploadImage = vi
       .fn()
       .mockResolvedValueOnce(uploaded)
-      .mockRejectedValueOnce(new BadRequestException('仅支持 JPEG、PNG、WebP、GIF 格式的图片'));
+      .mockRejectedValueOnce(new BadRequestException(IMAGE_FORMAT_NOT_SUPPORTED));
     const { service } = createService({
       permissions: [PermissionCode.ASSET_FOLDER_READ],
       uploadService: { uploadImage }
@@ -174,13 +175,12 @@ describe('素材图片领域规则', () => {
     const { service } = createService({
       permissions: [PermissionCode.ASSET_FOLDER_READ],
       uploadService: {
-        uploadImage: vi.fn().mockRejectedValue(new BadRequestException('仅支持 JPEG、PNG、WebP、GIF 格式的图片'))
+        uploadImage: vi.fn().mockRejectedValue(new BadRequestException(IMAGE_FORMAT_NOT_SUPPORTED))
       }
     });
     await expect(service.upload('1', '10', [createFile('secret.png')])).rejects.toSatisfy(error => {
       return (
-        error instanceof AssetImageBatchUploadException &&
-        error.data.failed[0].reason === '仅支持 JPEG、PNG、WebP、GIF 格式的图片'
+        error instanceof AssetImageBatchUploadException && error.data.failed[0].reason === IMAGE_FORMAT_NOT_SUPPORTED
       );
     });
   });

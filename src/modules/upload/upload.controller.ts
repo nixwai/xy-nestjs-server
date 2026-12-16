@@ -35,7 +35,7 @@ export class UploadController {
 
   /** 上传单张图片。 */
   @Post('image')
-  @UseInterceptors(FileInterceptor('file', { limits: { files: 1 } }))
+  @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({ summary: '上传单张图片' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: UploadImageDto })

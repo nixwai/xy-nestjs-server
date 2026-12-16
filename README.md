@@ -2,7 +2,7 @@
 
 ## 技术栈
 
-- Node.js 24+
+- Node.js 24.15.0 及以上的 24.x，或 26.0.0 及以上版本
 - pnpm 11+
 - NestJS 12
 - TypeScript 6
@@ -14,7 +14,7 @@
 
 ## 环境要求
 
-- Node.js 24 或更高版本
+- Node.js 24.15.0 及以上的 24.x，或 26.0.0 及以上版本
 - pnpm 11 或更高版本
 - Docker 和 Docker Compose
 - MySQL 8 或可用的 MySQL 服务

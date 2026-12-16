@@ -9,6 +9,8 @@ export interface AppConfig {
   port: number;
   /** API 全局路径前缀。 */
   globalPrefix: string;
+  /** JSON请求体允许的最大字节数。 */
+  jsonBodyLimit: number;
 }
 
 /** CORS 配置。 */

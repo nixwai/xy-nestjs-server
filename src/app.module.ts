@@ -23,6 +23,8 @@ import { AuthorizationModule } from './modules/authorization/authorization.modul
 import { AuditModule } from './modules/audit/audit.module.js';
 import { UploadModule } from './modules/upload/upload.module.js';
 import { AssetModule } from './modules/asset/asset.module.js';
+import { ArticleModule } from './modules/article/article.module.js';
+import { ArticleCategoryModule } from './modules/article-category/article-category.module.js';
 
 /** 注册应用模块和全局请求处理能力。 */
 @Module({
@@ -44,7 +46,9 @@ import { AssetModule } from './modules/asset/asset.module.js';
     AuthorizationModule,
     AuditModule,
     UploadModule,
-    AssetModule
+    AssetModule,
+    ArticleCategoryModule,
+    ArticleModule
   ],
   providers: [
     { provide: APP_GUARD, useClass: RateLimitGuard },

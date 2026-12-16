@@ -8,15 +8,19 @@ import type { UploadImageFile } from './types/upload-image-file.type.js';
 import type { ProcessedImage } from './types/processed-image.type.js';
 import { OBJECT_STORAGE } from './types/upload-result.type.js';
 import type { ObjectStorage, UploadImageResult } from './types/upload-result.type.js';
-import { UPLOAD_CONCURRENCY, UPLOAD_MEMORY_BUDGET } from './upload.constants.js';
-import { IMAGE_FORMAT_STRATEGIES, isSupportedImageFormat } from './upload-format.strategy.js';
-import type { ImageFormatStrategy } from './upload-format.strategy.js';
+import {
+  GIF_MAX_INPUT_PIXELS,
+  IMAGE_FORMAT_MISMATCH,
+  IMAGE_FORMAT_NOT_SUPPORTED,
+  UPLOAD_CONCURRENCY,
+  UPLOAD_MEMORY_BUDGET
+} from './upload.constants.js';
+import { getImageFormatStrategy } from './upload-format.strategy.js';
 import { ImageBatchUploadException } from './errors/index.js';
 import type { ImageBatchUploadResult } from './types/upload-result.type.js';
 
 const DEFAULT_CATEGORY = 'other';
 const UPLOAD_FAILURE_REASON = '图片上传失败，请稍后重试';
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const CATEGORY_PATTERN = /^[a-zA-Z0-9_-]+$/;
 
 /** 负责图片校验、处理和对象存储上传。 */
@@ -41,11 +45,13 @@ export class UploadService {
   async uploadImage(
     file: UploadImageFile,
     category = DEFAULT_CATEGORY,
-    keyPrefix?: string
+    keyPrefix?: string,
+    { allowGif = true }: { allowGif?: boolean } = {}
   ): Promise<UploadImageResult> {
     const config = this.getImageConfig();
     const normalizedCategory = this.normalizeCategory(category);
-    const processed = await this.processImage(this.validateFile(file, config).buffer, config);
+    this.validateFile(file, config);
+    const processed = await this.processImage(file, config, allowGif);
     return this.uploadProcessedImage(processed, normalizedCategory, keyPrefix);
   }
 
@@ -90,7 +96,7 @@ export class UploadService {
     let totalBytes = 0;
     for (let offset = 0; offset < files.length; offset += UPLOAD_CONCURRENCY) {
       const results = await Promise.allSettled(
-        files.slice(offset, offset + UPLOAD_CONCURRENCY).map(file => this.processImage(file.buffer, config))
+        files.slice(offset, offset + UPLOAD_CONCURRENCY).map(file => this.processImage(file, config))
       );
       const rejected = results.find(result => result.status === 'rejected');
       if (rejected?.status === 'rejected') throw rejected.reason;
@@ -139,22 +145,26 @@ export class UploadService {
   private getImageConfig(): ImageConfig {
     return this.configService.getOrThrow<ImageConfig>(CONFIG_KEYS.image);
   }
-  private validateFile(file: UploadImageFile, config: ImageConfig): UploadImageFile {
+  private validateFile(file: UploadImageFile, config: ImageConfig): void {
     if (!file?.buffer?.length) throw new BadRequestException('图片文件不能为空');
-    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) throw new BadRequestException('仅支持 JPEG、PNG、WebP、GIF 格式的图片');
+    if (!getImageFormatStrategy(file.mimetype)) throw new BadRequestException(IMAGE_FORMAT_NOT_SUPPORTED);
     if (file.size > config.maxFileSize || file.buffer.length > config.maxFileSize)
       throw new BadRequestException(`图片大小不能超过 ${config.maxFileSize} 字节`);
-    return file;
   }
   private normalizeCategory(category: string): string {
     const value = category || DEFAULT_CATEGORY;
     if (value.length > 64 || !CATEGORY_PATTERN.test(value)) throw new BadRequestException('图片分类格式无效');
     return value;
   }
-  private async processImage(buffer: Buffer, config: ImageConfig): Promise<ProcessedImage> {
+  private async processImage(file: UploadImageFile, config: ImageConfig, allowGif = true): Promise<ProcessedImage> {
+    const animated = file.mimetype === 'image/gif';
+    if (animated && !allowGif) throw new BadRequestException('封面不支持 GIF 图片');
     try {
-      const pipeline = sharp(buffer);
-      const strategy = this.resolveImageFormatStrategy((await pipeline.metadata()).format);
+      const pipeline = sharp(file.buffer, animated ? { animated: true, limitInputPixels: GIF_MAX_INPUT_PIXELS } : {});
+      const metadata = await pipeline.metadata();
+      if (metadata.mediaType === 'image/gif' && !allowGif) throw new BadRequestException('封面不支持 GIF 图片');
+      const strategy = getImageFormatStrategy(file.mimetype);
+      if (!strategy || metadata.mediaType !== file.mimetype) throw new BadRequestException(IMAGE_FORMAT_MISMATCH);
       const { data, info } = await strategy
         .apply(
           pipeline.resize(config.maxWidth, config.maxHeight, { fit: 'inside', withoutEnlargement: true }),
@@ -167,14 +177,11 @@ export class UploadService {
         mimeType: strategy.mimeType,
         size: info.size,
         width: info.width,
-        height: info.height
+        height: info.pageHeight ?? info.height
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
       throw new BadRequestException('图片处理失败，请检查文件格式');
     }
-  }
-  private resolveImageFormatStrategy(format: string | undefined): ImageFormatStrategy {
-    if (!isSupportedImageFormat(format)) throw new Error('unsupported image format');
-    return IMAGE_FORMAT_STRATEGIES[format];
   }
 }
