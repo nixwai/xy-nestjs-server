@@ -30,6 +30,8 @@ export interface ArticleRecord {
   version: number;
   /** 文章当前是否上架。 */
   isOnline: boolean;
+  /** 文章累计阅读量。 */
+  readCount: number;
   /** 首次发布该文章的管理员主键。 */
   createdBy: string;
   /** 首次发布时的管理员账号快照。 */
@@ -151,7 +153,7 @@ export type ArticleDraftMetadata = Omit<
   'ownerId' | 'summary' | 'coverUrl' | 'bodyHtml' | 'contentSha1'
 >;
 /** 创建正式文章时的持久化输入。 */
-export type ArticleCreateInput = Omit<ArticleRecord, 'id' | 'createdAt'>;
+export type ArticleCreateInput = Omit<ArticleRecord, 'id' | 'createdAt' | 'readCount'>;
 /** 切换文章当前内容和发布状态的持久化输入。 */
 export type ArticleUpdateInput = Partial<
   Pick<

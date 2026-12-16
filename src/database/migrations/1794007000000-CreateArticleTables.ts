@@ -27,6 +27,7 @@ const createArticleTable = `CREATE TABLE \`article\` (
   \`current_version_id\` bigint UNSIGNED NULL,
   \`version\` int UNSIGNED NOT NULL,
   \`is_online\` tinyint UNSIGNED NOT NULL DEFAULT '0',
+  \`read_count\` int UNSIGNED NOT NULL DEFAULT '0',
   \`created_by\` bigint UNSIGNED NOT NULL,
   \`created_by_name\` varchar(64) NOT NULL,
   \`gmt_create\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

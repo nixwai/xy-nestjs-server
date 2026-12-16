@@ -33,6 +33,10 @@ export class ArticleEntity {
   @Column({ type: 'boolean', unsigned: true, default: 0 })
   isOnline!: boolean;
 
+  /** 文章累计阅读量。 */
+  @Column({ type: 'int', unsigned: true, default: 0 })
+  readCount!: number;
+
   /** 首次发布该文章的管理员 ID。 */
   @Column({ type: 'bigint', unsigned: true })
   createdBy!: string;

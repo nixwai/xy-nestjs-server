@@ -150,7 +150,7 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
   /** 新增文章当前状态，允许首次发布时暂未关联版本。 */
   createArticle(input: ArticleCreateInput): Promise<ArticleRecord> {
     return this.context.run(async () => {
-      const article = { ...structuredClone(input), id: this.nextId('articles'), createdAt: new Date() };
+      const article = { ...structuredClone(input), id: this.nextId('articles'), createdAt: new Date(), readCount: 0 };
       this.state.articles.set(article.id, article);
       return structuredClone(article);
     });
@@ -163,6 +163,16 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
       if (!article) return;
       const changes = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
       this.state.articles.set(id, { ...article, ...structuredClone(changes) });
+    });
+  }
+
+  /** 原子累加上架文章的阅读量。 */
+  incrementReadCount(id: string): Promise<boolean> {
+    return this.context.run(async () => {
+      const article = this.state.articles.get(id);
+      if (!article?.isOnline) return false;
+      this.state.articles.set(id, { ...article, readCount: article.readCount + 1 });
+      return true;
     });
   }
 

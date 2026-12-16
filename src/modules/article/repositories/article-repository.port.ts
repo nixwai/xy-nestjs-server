@@ -36,6 +36,8 @@ export interface ArticleStore {
   createArticle(input: ArticleCreateInput): Promise<ArticleRecord>;
   /** 更新已存在文章的发布字段和上下架状态。 */
   updateArticle(id: string, input: ArticleUpdateInput): Promise<void>;
+  /** 为仍在上架的文章累加一次阅读量，未更新时返回 false。 */
+  incrementReadCount(id: string): Promise<boolean>;
   /** 读取指定文章的不可变历史快照。 */
   findVersion(articleId: string, versionId: string): Promise<ArticleVersionRecord | null>;
   /** 读取由该编辑者从指定草稿发布的幂等结果。 */

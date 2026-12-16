@@ -63,6 +63,23 @@ async function offlineMysql() {
 }
 
 describe('文章 TypeORM 持久化契约（离线）', () => {
+  it('以一条限定上架状态的原子更新累加阅读量', async () => {
+    const { store, query } = await offlineMysql();
+    const updated = new QueryResult();
+    updated.affected = 1;
+    const unavailable = new QueryResult();
+    unavailable.affected = 0;
+    query.mockResolvedValueOnce(updated).mockResolvedValueOnce(unavailable);
+
+    expect(await store.incrementReadCount('31')).toBe(true);
+    expect(await store.incrementReadCount('42')).toBe(false);
+    const sql = /^UPDATE `article` SET `read_count` = `read_count` \+ 1 WHERE .*`id` = \?.*`is_online` = \?/;
+    expect(query.mock.calls.map(([statement, params]) => [statement, params])).toEqual([
+      [expect.stringMatching(sql), ['31', true]],
+      [expect.stringMatching(sql), ['42', true]]
+    ]);
+  });
+
   it('MySQL 驱动水合布尔列，并用可空约束及命名索引保护写入', async () => {
     const { source } = await offlineMysql();
     const [articles, versions, drafts] = entities.map(entity => source.getMetadata(entity));
@@ -72,6 +89,13 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     expect(source.driver.prepareHydratedValue(1, online)).toBe(true);
     expect(source.driver.prepareHydratedValue(0, online)).toBe(false);
     expect(articles.findColumnWithPropertyName('currentVersionId')?.isNullable).toBe(true);
+    expect(articles.findColumnWithPropertyName('readCount')).toMatchObject({
+      databaseName: 'read_count',
+      type: 'int',
+      unsigned: true,
+      isNullable: false,
+      default: 0
+    });
     expect(articles.findColumnWithPropertyName('coverUrl')).toMatchObject({
       databaseName: 'cover_url',
       type: 'text',
@@ -122,7 +146,9 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     await migration.up(runner);
     const ddl = query.mock.calls.map(([sql]) => sql).filter(sql => sql.startsWith('CREATE TABLE'));
     expect(ddl).toHaveLength(4);
-    expect(ddl.find(sql => sql.startsWith('CREATE TABLE `article`'))).toContain('`cover_url` text NOT NULL');
+    const articleDdl = ddl.find(sql => sql.startsWith('CREATE TABLE `article`'));
+    expect(articleDdl).toContain('`cover_url` text NOT NULL');
+    expect(articleDdl).toContain("`read_count` int UNSIGNED NOT NULL DEFAULT '0'");
     expect(ddl.join('\n')).not.toMatch(/\bFOREIGN KEY\b/i);
     expect(ddl.join('\n')).toMatch(
       /`active_marker` int GENERATED ALWAYS AS \(IF\(`deleted_at` IS NULL,1,NULL\)\) STORED/

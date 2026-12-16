@@ -23,6 +23,7 @@ function article(changes: Partial<ArticleRecord> = {}): ArticleRecord {
     currentVersionId: '101',
     version: 2,
     isOnline: true,
+    readCount: 0,
     createdBy: '2',
     createdByName: 'creator',
     createdAt: new Date('2026-12-01T00:00:00.000Z'),

@@ -19,6 +19,8 @@ export class ArticleSummaryResponseDto {
   @ApiProperty({ type: Number }) version!: number;
   /** 是否上架。 */
   @ApiProperty({ type: Boolean }) isOnline!: boolean;
+  /** 文章累计阅读量。 */
+  @ApiProperty({ type: Number, minimum: 0 }) readCount!: number;
   /** 首次发布者主键。 */
   @ApiProperty({ type: String }) createdBy!: string;
   /** 首次发布者账号。 */

@@ -7,11 +7,12 @@ import {
   Inject,
   NotFoundException,
   Query,
+  Req,
   UseFilters
 } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import { ApiExtraModels, ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { ApiCommonResponses, ApiOkResponseData } from '#/common/decorators/index.js';
 import { ApiErrorResponseDto, PageQueryDto } from '#/common/dto/index.js';
 import { HttpCode } from '#/common/enums/index.js';
@@ -52,7 +53,7 @@ export class ArticlePublicController {
     return this.articles.list(query);
   }
 
-  /** 查询已上架文章的当前正文。 */
+  /** 查询已上架文章的当前正文并计入一次阅读。 */
   @Get('detail')
   @Header('Cache-Control', 'no-store')
   @UseFilters(ArticlePublicNotFoundFilter)
@@ -60,7 +61,7 @@ export class ArticlePublicController {
   @ApiOperation({ summary: '查询已上架文章详情' })
   @ApiOkResponseData(ArticlePublicDetailResponseDto)
   @ApiNotFoundResponse({ type: ApiErrorResponseDto, description: '文章不存在或不可访问，code 为 40400。' })
-  detail(@Query() query: ArticleIdDto): Promise<ArticlePublicDetailResponseDto> {
-    return this.articles.detail(query.id);
+  detail(@Query() query: ArticleIdDto, @Req() request: Request): Promise<ArticlePublicDetailResponseDto> {
+    return this.articles.detail(query.id, request.method === 'GET');
   }
 }

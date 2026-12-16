@@ -74,6 +74,7 @@ function toArticleRecord({
   currentVersionId,
   version,
   isOnline,
+  readCount,
   createdBy,
   createdByName,
   createdAt,
@@ -92,6 +93,7 @@ function toArticleRecord({
     currentVersionId,
     version,
     isOnline,
+    readCount,
     createdBy,
     createdByName,
     createdAt,
@@ -253,6 +255,12 @@ export class TypeOrmArticleRepository implements ArticleStore {
   /** 更新指定文章的当前发布字段。 */
   async updateArticle(id: string, input: ArticleUpdateInput): Promise<void> {
     if (Object.values(input).some(value => value !== undefined)) await this.articles.update(id, input);
+  }
+
+  /** 原子累加上架文章的阅读量。 */
+  async incrementReadCount(id: string): Promise<boolean> {
+    const { affected } = await this.articles.increment({ id, isOnline: true }, 'readCount', 1);
+    return affected === 1;
   }
 
   /** 按文章及版本 ID 查询完整的发布快照。 */

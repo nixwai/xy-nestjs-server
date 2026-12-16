@@ -195,7 +195,35 @@ describe('文章管理HTTP契约', () => {
     }
   });
 
-  it('匿名详情只读当前上架版本，且保持后台授权读取不变', async () => {
+  it('只将成功访问的公开详情计入阅读量，并在后台列表返回累计值', async () => {
+    const {
+      draft,
+      published: { articleId }
+    } = await publishPrepared();
+    const publicDetail = (id: string) => request(app.getHttpServer()).get('/api/article/public/detail').query({ id });
+    const readCount = async () => {
+      const { items } = await get<{ items: ArticleSummary[] }>('list', { title: draft.title });
+      return items.find(item => item.id === articleId)?.readCount;
+    };
+
+    expect(await readCount()).toBe(0);
+    await request(app.getHttpServer()).get('/api/article/public/list').expect(200);
+    await get('detail', { id: articleId });
+    await get('content', { id: articleId });
+    await request(app.getHttpServer()).head('/api/article/public/detail').query({ id: articleId }).expect(200);
+    expect((await publicDetail('invalid').expect(200)).body.code).toBe(40001);
+    expect(await readCount()).toBe(0);
+
+    const responses = await Promise.all(Array.from({ length: 3 }, () => publicDetail(articleId).expect(200)));
+    expect(responses.map(response => response.body.code)).toEqual([0, 0, 0]);
+    expect(await readCount()).toBe(3);
+
+    await post('status', { id: articleId, isOnline: false });
+    await publicDetail(articleId).expect(404);
+    expect(await readCount()).toBe(3);
+  });
+
+  it('匿名详情读取当前上架版本，且保持后台授权读取不变', async () => {
     const first = await publishPrepared();
     const { articleId } = first.published;
     const publicDetail = (query: Record<string, string>) =>
