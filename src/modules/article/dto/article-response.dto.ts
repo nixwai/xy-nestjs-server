@@ -174,3 +174,31 @@ export class ArticleDraftPageResponseDto extends PageResponseDto<ArticleDraftSum
   /** 当前页记录。 */
   @ApiProperty({ type: () => [ArticleDraftSummaryResponseDto] }) declare items: ArticleDraftSummaryResponseDto[];
 }
+
+/** 公开文章列表卡片。 */
+export class ArticlePublicListItemResponseDto {
+  /** 文章主键。 */
+  @ApiProperty({ type: String }) id!: string;
+  /** 当前发布标题。 */
+  @ApiProperty({ type: String }) title!: string;
+  /** 封面完整访问地址。 */
+  @ApiProperty({ type: String, format: 'uri' }) coverUrl!: string;
+}
+
+/** 已上架文章的分页结果。 */
+export class ArticlePublicPageResponseDto extends PageResponseDto<ArticlePublicListItemResponseDto> {
+  /** 当前页卡片。 */
+  @ApiProperty({ type: () => [ArticlePublicListItemResponseDto] }) declare items: ArticlePublicListItemResponseDto[];
+}
+
+/** 公开文章的当前发布正文。 */
+export class ArticlePublicDetailResponseDto {
+  /** 文章主键。 */
+  @ApiProperty({ type: String }) id!: string;
+  /** 当前发布标题。 */
+  @ApiProperty({ type: String }) title!: string;
+  /** 当前发布摘要，没有摘要时为空字符串。 */
+  @ApiProperty({ type: String }) summary!: string;
+  /** 已清理并适配阅读端的正文 HTML。 */
+  @ApiProperty({ type: String }) bodyHtml!: string;
+}

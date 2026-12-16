@@ -152,6 +152,107 @@ describe('文章管理HTTP契约', () => {
     expect(articles.items.some(item => item.currentVersionId === null)).toBe(false);
   });
 
+  it('匿名列表只分页读取当前上架文章，并且不泄露后台字段', async () => {
+    const publicList = (query: Record<string, number | string> = {}) =>
+      request(app.getHttpServer()).get('/api/article/public/list').query(query);
+    const before = await publicList().expect(200).expect('Cache-Control', 'no-store');
+    expect(before.body).toMatchObject({ code: 0, data: { page: 1, pageSize: 20 } });
+
+    const first = await publishPrepared();
+    const offline = await publishPrepared();
+    const latest = await publishPrepared();
+    await post('status', { id: offline.published.articleId, isOnline: false });
+    await prepare('bob');
+
+    const page = async (pageNumber: number) => (await publicList({ page: pageNumber, pageSize: 1 }).expect(200)).body;
+    const total = Number(before.body.data.total) + 2;
+    expect(await page(1)).toEqual({
+      code: 0,
+      message: 'success',
+      data: {
+        items: [{ id: latest.published.articleId, title: latest.draft.title, coverUrl }],
+        total,
+        page: 1,
+        pageSize: 1,
+        totalPages: total,
+        hasNextPage: true,
+        hasPreviousPage: false
+      }
+    });
+    expect(await page(2)).toMatchObject({
+      code: 0,
+      data: { items: [{ id: first.published.articleId, title: first.draft.title, coverUrl }], total, page: 2 }
+    });
+    const invalidQueries: Record<string, number | string>[] = [
+      { isOnline: 'false' },
+      { categoryId: '1' },
+      { page: 0 },
+      { page: Number.MAX_SAFE_INTEGER },
+      { pageSize: 101 }
+    ];
+    for (const query of invalidQueries) {
+      expect((await publicList(query).expect(200)).body).toMatchObject({ code: 40001, data: null });
+    }
+  });
+
+  it('匿名详情只读当前上架版本，且保持后台授权读取不变', async () => {
+    const first = await publishPrepared();
+    const { articleId } = first.published;
+    const publicDetail = (query: Record<string, string>) =>
+      request(app.getHttpServer()).get('/api/article/public/detail').query(query);
+    const opened = await post<{ draft: ArticleDraft }>('draft/open', { articleId });
+    const nextBody =
+      '<h2>章节</h2><figure class="image"><img src="https://test.local/images/body.jpg">' +
+      '<figcaption>图注</figcaption></figure><a href="https://example.org/a" target="_blank">外部文章</a>' +
+      '<a href="javascript:alert(1)">不可执行</a><ol><li class="ck-list-marker-bold">条目</li></ol>' +
+      '<figure class="table"><table><tbody><tr><td>表格</td></tr></tbody></table></figure>';
+    const saved = await post<ArticleDraft>('draft/save', {
+      id: opened.draft.id,
+      revision: opened.draft.revision,
+      title: '文章新版',
+      summary: '新版摘要',
+      categoryId: opened.draft.categoryId,
+      bodyHtml: nextBody,
+      coverUrl
+    });
+    const readDetail = async () =>
+      (await publicDetail({ id: articleId }).expect(200).expect('Cache-Control', 'no-store')).body;
+    expect((await readDetail()).data.title).toBe(first.draft.title);
+    await post<Published>('publish', {
+      id: saved.id,
+      revision: saved.revision,
+      expectedCurrentVersionId: first.published.versionId
+    });
+
+    const detail = await readDetail();
+    expect(detail).toEqual({
+      code: 0,
+      message: 'success',
+      data: { id: articleId, title: '文章新版', summary: '新版摘要', bodyHtml: expect.any(String) }
+    });
+    expect(detail.data.bodyHtml).toContain('<div class="image"><img src="https://test.local/images/body.jpg">');
+    expect(detail.data.bodyHtml).toContain('<p class="article-image-caption">图注</p>');
+    expect(detail.data.bodyHtml).toContain('<div class="table"><table>');
+    expect(detail.data.bodyHtml).toContain('<h2>章节</h2>');
+    expect(detail.data.bodyHtml).toContain('<ol><li class="ck-list-marker-bold">条目</li></ol>');
+    expect(detail.data.bodyHtml).toContain('href="https://example.org/a" rel="noopener noreferrer" target="_blank"');
+    expect(detail.data.bodyHtml).not.toMatch(/<figure|javascript:/);
+
+    const history = await publicDetail({ id: articleId, versionId: first.published.versionId }).expect(200);
+    expect(history.body).toMatchObject({ code: 40001, data: null });
+    await post('status', { id: articleId, isOnline: false });
+    const notFound = async (id: string) =>
+      (await publicDetail({ id }).expect(404).expect('Cache-Control', 'no-store')).body;
+    expect(await notFound(articleId)).toEqual({ code: 40400, message: '文章不存在', data: null });
+    expect(await notFound('9007199254740993')).toEqual(await notFound(articleId));
+    expect(await get<Content>('content', { id: articleId }, 'reader')).toMatchObject({
+      isOnline: false,
+      bodyHtml: expect.stringContaining('<figure class="image">')
+    });
+    const anonymous = await request(app.getHttpServer()).get('/api/article/content').query({ id: articleId });
+    expect(anonymous.body).toMatchObject({ code: 40100, data: null });
+  });
+
   it('首次发布原子生成v1、立即上架并删除对应草稿', async () => {
     const { draft, published } = await publishPrepared();
     expect(published.version).toBe(1);

@@ -47,6 +47,27 @@ describe('文章接口公开文档契约', () => {
     );
   });
 
+  it('C 端只公开分页与当前文章详情，不声明管理权限或历史版本参数', () => {
+    const list = document.paths['/api/article/public/list']?.get;
+    const detail = document.paths['/api/article/public/detail']?.get;
+    expect(list?.security).toBeUndefined();
+    expect(detail?.security).toBeUndefined();
+    expect(list?.parameters).toMatchObject([{ name: 'page' }, { name: 'pageSize' }]);
+    expect(detail?.parameters).toMatchObject([{ name: 'id', required: true }]);
+    expect(detail?.responses).toHaveProperty('404');
+    expect(document.components?.schemas?.ArticlePublicListItemResponseDto).toHaveProperty('properties', {
+      id: { type: 'string' },
+      title: { type: 'string' },
+      coverUrl: { type: 'string', format: 'uri' }
+    });
+    expect(document.components?.schemas?.ArticlePublicDetailResponseDto).toHaveProperty('properties', {
+      id: { type: 'string' },
+      title: { type: 'string' },
+      summary: { type: 'string' },
+      bodyHtml: { type: 'string' }
+    });
+  });
+
   it('分类可选更新字段保留非空类型，文章响应公开上下架操作人与正文契约', () => {
     const category = document.components?.schemas?.ArticleCategoryUpdateDto;
     expect(category).toMatchObject({

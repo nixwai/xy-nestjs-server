@@ -4,7 +4,8 @@ import {
   assertPublishableContent,
   hashArticleContent,
   normalizeArticleContent,
-  sanitizeArticleHtml
+  sanitizeArticleHtml,
+  toClientArticleHtml
 } from '#/modules/article/utils/article-content.util.js';
 
 const prefix = 'https://test.local/images/';
@@ -63,6 +64,21 @@ describe('文章富文本边界', () => {
     const sanitized = sanitizeArticleHtml('<p><a href="https://example.com" target="_blank">网站</a></p>', prefix);
     expect(sanitized).toContain('href="https://example.com"');
     expect(sanitized).toContain('rel="noopener noreferrer"');
+  });
+
+  it('公开投影保留已存排版属性，即使正文没有插图也执行清洗', () => {
+    const html =
+      '<script>alert(1)</script><h2 onclick="alert(1)">标题</h2>' +
+      '<ol start="3"><li>列表</li></ol><table><tbody><tr><td colspan="2">单元格</td></tr></tbody></table>' +
+      '<p><a href="/images/relative">相对链接</a><a href="http://">无效链接</a>' +
+      '<a href="mailto:reader@example.org">邮件</a><a href="tel:123">电话</a></p>';
+    const body = toClientArticleHtml(html, prefix);
+    expect(body).not.toMatch(/script|onclick|\/images\/relative|href="http:\/\/"/);
+    expect(body).toContain('<ol start="3">');
+    expect(body).toContain('<td colspan="2">');
+    expect(body).toContain('href="mailto:reader@example.org"');
+    expect(body).toContain('href="tel:123"');
+    expect(body).not.toContain('target=');
   });
 
   it('允许空草稿，不把合法空值转换成其他状态', () => {

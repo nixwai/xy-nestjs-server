@@ -21,6 +21,7 @@ const contentClasses = new Set([
   'table'
 ]);
 const listMarkerClasses = new Set(['ck-list-marker-bold', 'ck-list-marker-italic']);
+const numericLayoutAttributes = ['width', 'height', 'colspan', 'rowspan', 'start'];
 
 const articleImagePathPrefix = `/${ARTICLE_IMAGE_PREFIX}/`;
 const absoluteArticleUri = /^(?:(?:https?|mailto|tel):)/i;
@@ -75,10 +76,47 @@ export function toPublicArticleHtml(html: string, imagePrefix: string): string {
   );
 }
 
-function mapArticleHtmlImages(html: string, allowedUri: RegExp, mapImageUrl: (url: string) => string | null): string {
+/** 清理公开正文、还原图片 URL，并将图文容器适配为富文本可识别的标签。 */
+export function toClientArticleHtml(html: string, imagePrefix: string): string {
+  return mapArticleHtmlImages(
+    html,
+    storedArticleUri,
+    path => (path.startsWith(articleImagePathPrefix) ? toPublicArticleImageUrl(path, imagePrefix) : null),
+    adaptClientArticleMarkup
+  );
+}
+
+function adaptClientArticleMarkup(fragment: DocumentFragment): void {
+  for (const link of fragment.querySelectorAll('a[href]')) {
+    const href = link.getAttribute('href') ?? '';
+    const url = URL.parse(href);
+    if (!url || !absoluteArticleUri.test(url.protocol)) {
+      link.removeAttribute('href');
+      link.removeAttribute('target');
+    } else if (url.protocol === 'http:' || url.protocol === 'https:') {
+      link.setAttribute('target', '_blank');
+    }
+  }
+  for (const element of fragment.querySelectorAll('figure, figcaption')) {
+    const isCaption = element.localName === 'figcaption';
+    const replacement = fragment.ownerDocument.createElement(isCaption ? 'p' : 'div');
+    for (const attribute of element.attributes) replacement.setAttribute(attribute.name, attribute.value);
+    if (isCaption) replacement.classList.add('article-image-caption');
+    while (element.firstChild) replacement.appendChild(element.firstChild);
+    element.replaceWith(replacement);
+  }
+}
+
+function mapArticleHtmlImages(
+  html: string,
+  allowedUri: RegExp,
+  mapImageUrl: (url: string) => string | null,
+  adaptMarkup?: (fragment: DocumentFragment) => void
+): string {
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ARTICLE_HTML_TAGS,
     ALLOWED_ATTR: ARTICLE_HTML_ATTRIBUTES,
+    ...(adaptMarkup ? { ADD_URI_SAFE_ATTR: [...numericLayoutAttributes, 'type', 'scope'] } : {}),
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     ALLOWED_URI_REGEXP: allowedUri,
@@ -97,6 +135,7 @@ function mapArticleHtmlImages(html: string, allowedUri: RegExp, mapImageUrl: (ur
       if (element.getAttribute('target') !== '_blank') element.removeAttribute('target');
     }
   }
+  adaptMarkup?.(fragment);
   const container = fragment.ownerDocument.createElement('div');
   container.append(fragment);
   return container.innerHTML;
@@ -113,7 +152,7 @@ function cleanPresentation(element: Element): void {
   );
   element.removeAttribute('class');
   if (classes.length) element.setAttribute('class', classes.join(' '));
-  for (const name of ['width', 'height', 'colspan', 'rowspan', 'start']) {
+  for (const name of numericLayoutAttributes) {
     const value = element.getAttribute(name);
     if (value !== null && !/^[1-9]\d{0,4}$/.test(value)) element.removeAttribute(name);
   }
