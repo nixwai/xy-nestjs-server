@@ -9,7 +9,7 @@ export class ArticleCategoryReferenceService implements ArticleCategoryReference
   /** 注入文章自身的持久化契约。 */
   constructor(@Inject(ARTICLE_STORE) private readonly articles: ArticleStore) {}
 
-  /** 历史快照不阻止分类删除，下架文章仍保留引用。 */
+  /** 历史快照不阻止分类删除，文章、草稿和待审核版本仍保留引用。 */
   hasReferences(categoryId: string): Promise<boolean> {
     return this.articles.hasCategoryReferences(categoryId);
   }

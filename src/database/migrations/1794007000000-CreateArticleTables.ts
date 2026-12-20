@@ -3,6 +3,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
 const activeMarkerExpression = 'IF(`deleted_at` IS NULL,1,NULL)';
 const blankMarkerExpression =
   "IF(`article_id` IS NULL AND `title`='' AND `summary`='' AND `body_html`='' AND `category_id` IS NULL AND `cover_url` IS NULL,1,NULL)";
+const pendingMarkerExpression = "IF(`status`='pending',1,NULL)";
 
 const createCategoryTable = `CREATE TABLE \`article_category\` (
   \`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -31,14 +32,15 @@ const createArticleTable = `CREATE TABLE \`article\` (
   \`created_by\` bigint UNSIGNED NOT NULL,
   \`created_by_name\` varchar(64) NOT NULL,
   \`gmt_create\` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  \`published_by\` bigint UNSIGNED NOT NULL,
-  \`published_by_name\` varchar(64) NOT NULL,
-  \`published_at\` datetime(3) NOT NULL,
-  \`online_changed_by\` bigint UNSIGNED NOT NULL,
-  \`online_changed_by_name\` varchar(64) NOT NULL,
-  \`online_changed_at\` datetime(3) NOT NULL,
+  \`published_by\` bigint UNSIGNED NULL,
+  \`published_by_name\` varchar(64) NULL,
+  \`published_at\` datetime(3) NULL,
+  \`online_changed_by\` bigint UNSIGNED NULL,
+  \`online_changed_by_name\` varchar(64) NULL,
+  \`online_changed_at\` datetime(3) NULL,
   INDEX \`idx_article_page\` (\`published_at\`, \`id\`),
-  INDEX \`idx_article_category_id\` (\`category_id\`),
+  INDEX \`idx_article_online_page\` (\`is_online\`, \`published_at\`, \`id\`),
+  INDEX \`idx_article_category_page\` (\`category_id\`, \`published_at\`, \`id\`),
   PRIMARY KEY (\`id\`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
 
@@ -49,16 +51,27 @@ const createVersionTable = `CREATE TABLE \`article_version\` (
   \`title\` varchar(255) NOT NULL,
   \`summary\` text NOT NULL,
   \`category_id\` bigint UNSIGNED NOT NULL,
-  \`category_name\` varchar(128) NOT NULL,
   \`cover_url\` text NOT NULL,
   \`body_html\` longtext NOT NULL,
   \`source_version_id\` bigint UNSIGNED NULL,
-  \`published_from_draft_id\` bigint UNSIGNED NOT NULL,
-  \`published_by\` bigint UNSIGNED NOT NULL,
-  \`published_by_name\` varchar(64) NOT NULL,
-  \`published_at\` datetime(3) NOT NULL,
+  \`base_version_id\` bigint UNSIGNED NULL,
+  \`status\` varchar(16) NOT NULL,
+  \`submitted_from_draft_id\` bigint UNSIGNED NOT NULL,
+  \`submitted_by\` bigint UNSIGNED NOT NULL,
+  \`submitted_by_name\` varchar(64) NOT NULL,
+  \`submitted_at\` datetime(3) NOT NULL,
+  \`published_by\` bigint UNSIGNED NULL,
+  \`published_by_name\` varchar(64) NULL,
+  \`published_at\` datetime(3) NULL,
+  \`rejected_by\` bigint UNSIGNED NULL,
+  \`rejected_by_name\` varchar(64) NULL,
+  \`rejected_at\` datetime(3) NULL,
+  \`reject_reason\` varchar(500) NULL,
+  \`pending_marker\` int GENERATED ALWAYS AS (${pendingMarkerExpression}) STORED,
   UNIQUE INDEX \`uk_article_version_article_version\` (\`article_id\`, \`version\`),
-  UNIQUE INDEX \`uk_article_version_published_from_draft\` (\`published_from_draft_id\`),
+  UNIQUE INDEX \`uk_article_version_submitted_from_draft\` (\`submitted_from_draft_id\`),
+  UNIQUE INDEX \`uk_article_version_article_pending\` (\`article_id\`, \`pending_marker\`),
+  INDEX \`idx_article_version_review_page\` (\`status\`, \`submitted_at\`, \`id\`),
   PRIMARY KEY (\`id\`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
 
@@ -85,12 +98,12 @@ const createDraftTable = `CREATE TABLE \`article_draft\` (
   PRIMARY KEY (\`id\`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
 
-/** 创建支持分类、文章当前状态、历史版本和私有草稿的业务表。 */
+/** 创建支持分类、文章当前状态、审核版本和私有草稿的业务表。 */
 export class CreateArticleTables1794007000000 implements MigrationInterface {
   /** 迁移标识。 */
   name = 'CreateArticleTables1794007000000';
 
-  /** 创建业务表及其唯一约束。 */
+  /** 创建文章业务表及其唯一约束。 */
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(createCategoryTable);
     await queryRunner.query(
@@ -100,6 +113,10 @@ export class CreateArticleTables1794007000000 implements MigrationInterface {
     await queryRunner.query(createArticleTable);
     await queryRunner.query(createVersionTable);
     await queryRunner.query(createDraftTable);
+    await queryRunner.query(
+      'INSERT INTO `typeorm_metadata` (`type`, `schema`, `table`, `name`, `value`) VALUES (?, DATABASE(), ?, ?, ?)',
+      ['GENERATED_COLUMN', 'article_version', 'pending_marker', pendingMarkerExpression]
+    );
     await queryRunner.query(
       'INSERT INTO `typeorm_metadata` (`type`, `schema`, `table`, `name`, `value`) VALUES (?, DATABASE(), ?, ?, ?)',
       ['GENERATED_COLUMN', 'article_draft', 'blank_marker', blankMarkerExpression]
@@ -115,6 +132,10 @@ export class CreateArticleTables1794007000000 implements MigrationInterface {
     await queryRunner.query(
       'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `schema` = DATABASE() AND `table` = ? AND `name` = ?',
       ['GENERATED_COLUMN', 'article_draft', 'blank_marker']
+    );
+    await queryRunner.query(
+      'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `schema` = DATABASE() AND `table` = ? AND `name` = ?',
+      ['GENERATED_COLUMN', 'article_version', 'pending_marker']
     );
     await queryRunner.query(
       'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `schema` = DATABASE() AND `table` = ? AND `name` = ?',

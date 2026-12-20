@@ -189,7 +189,7 @@ describe('ArticleCategoryService 公开分类行为', () => {
     const operation = service.softDelete('11');
 
     await expect(operation).rejects.toBeInstanceOf(ConflictException);
-    await expect(operation).rejects.toThrow('分类仍被文章或草稿引用，请先调整分类');
+    await expect(operation).rejects.toThrow('分类仍被文章、草稿或待审核版本引用，请先调整分类');
     expect(store.softDelete).not.toHaveBeenCalled();
   });
 

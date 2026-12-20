@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   Allow,
   IsBoolean,
@@ -11,7 +12,7 @@ import {
   Min,
   ValidateIf
 } from 'class-validator';
-import { ARTICLE_BODY_LIMIT } from '../constants/article.constant.js';
+import { ARTICLE_BODY_LIMIT, ARTICLE_REJECT_REASON_LIMIT } from '../constants/article.constant.js';
 
 const idPattern = /^[1-9][0-9]{0,19}$/;
 
@@ -24,10 +25,10 @@ export class ArticleIdDto {
   id!: string;
 }
 
-/** 按文章 ID 查询当前或指定的发布版本正文。 */
+/** 按文章 ID 查询当前或指定的版本正文。 */
 export class ArticleContentQueryDto extends ArticleIdDto {
-  /** 发布版本主键，未传时查询当前发布版本。 */
-  @ApiPropertyOptional({ type: String, pattern: idPattern, description: '发布版本 ID；不传则查询当前版本' })
+  /** 版本主键，未传时查询当前发布版本。 */
+  @ApiPropertyOptional({ type: String, pattern: idPattern, description: '版本 ID；不传则查询当前版本' })
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString({ message: '版本 ID 必须为字符串' })
   @Matches(idPattern, { message: '版本 ID 必须为正整数字符串' })
@@ -102,14 +103,40 @@ export class ArticleDraftSaveDto extends ArticleDraftRevisionDto {
   bodyHtml!: string;
 }
 
-/** 将草稿发布到编辑者明确确认过的当前版本之上。 */
-export class ArticlePublishDto extends ArticleDraftRevisionDto {
-  /** 确认时的文章当前版本；首次发布显式传 null。 */
+/** 将本人草稿提交文章审核。 */
+export class ArticleReviewSubmitDto extends ArticleDraftRevisionDto {
+  /** 提交时确认的文章当前版本；新文章显式传 null。 */
   @ApiProperty({ type: String, nullable: true, pattern: idPattern })
   @ValidateIf((_object, value: unknown) => value !== null)
   @IsString({ message: '当前版本 ID 必须为字符串或null' })
   @Matches(idPattern, { message: '当前版本 ID 必须为正整数字符串' })
   expectedCurrentVersionId!: string | null;
+}
+
+/** 审核操作确认的线上版本。 */
+export class ArticleReviewActionDto {
+  /** 待审核版本主键。 */
+  @ApiProperty({ type: String, pattern: idPattern })
+  @IsString({ message: '版本 ID 必须为字符串' })
+  @Matches(idPattern, { message: '版本 ID 必须为正整数字符串' })
+  versionId!: string;
+  /** 当前文章版本；新文章为 null。 */
+  @ApiProperty({ type: String, nullable: true, pattern: idPattern })
+  @ValidateIf((_object, value: unknown) => value !== null)
+  @IsString({ message: '文章版本 ID 必须为字符串或null' })
+  @Matches(idPattern, { message: '文章版本 ID 必须为正整数字符串' })
+  expectedCurrentVersionId!: string | null;
+}
+
+/** 驳回待审核版本。 */
+export class ArticleReviewRejectDto extends ArticleReviewActionDto {
+  /** 可选的驳回原因。 */
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: ARTICLE_REJECT_REASON_LIMIT })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsOptional()
+  @IsString({ message: '驳回原因必须为字符串' })
+  @MaxLength(ARTICLE_REJECT_REASON_LIMIT, { message: '驳回原因不能超过500个字符' })
+  reason?: string | null;
 }
 
 /** 切换正式文章上下架状态，不产生发布版本。 */

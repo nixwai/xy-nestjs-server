@@ -44,9 +44,17 @@ function version(changes: Partial<ArticleVersionSummary> = {}): ArticleVersionSu
     version: 2,
     title: '历史标题',
     sourceVersionId: '100',
+    status: 'published',
+    submittedBy: '2',
+    submittedByName: 'alice',
+    submittedAt: new Date('2026-12-03T00:00:00.000Z'),
     publishedBy: '3',
     publishedByName: 'publisher',
     publishedAt: new Date('2026-12-04T00:00:00.000Z'),
+    rejectedBy: null,
+    rejectedByName: null,
+    rejectedAt: null,
+    rejectReason: null,
     ...changes
   };
 }
@@ -59,14 +67,22 @@ function publishedVersion(changes: Partial<ArticleVersionRecord> = {}): ArticleV
     title: '发布标题',
     summary: '摘要',
     categoryId: '11',
-    categoryName: '发布时分类',
     coverUrl: '/images/cover.jpg',
     bodyHtml: '<p>发布正文</p><img src="/images/shared/body.png">',
+    status: 'published',
+    baseVersionId: '100',
     sourceVersionId: '100',
-    publishedFromDraftId: '17',
+    submittedFromDraftId: '17',
+    submittedBy: '2',
+    submittedByName: 'alice',
+    submittedAt: new Date('2026-12-03T00:00:00.000Z'),
     publishedBy: '3',
     publishedByName: 'publisher',
     publishedAt: new Date('2026-12-04T00:00:00.000Z'),
+    rejectedBy: null,
+    rejectedByName: null,
+    rejectedAt: null,
+    rejectReason: null,
     ...changes
   };
 }
@@ -275,7 +291,7 @@ describe('ArticleQueryService 公开查询行为', () => {
     const record = Object.freeze(article({ isOnline: false }));
     store.findArticle.mockResolvedValue(record);
 
-    await expect(service.content('31')).resolves.toEqual({
+    await expect(service.content('31')).resolves.toMatchObject({
       articleId: '31',
       versionId: '101',
       version: 2,

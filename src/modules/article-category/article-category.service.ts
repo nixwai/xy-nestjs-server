@@ -75,11 +75,12 @@ export class ArticleCategoryService {
     });
   }
 
-  /** 软删除无当前文章或草稿引用的分类，历史快照不受影响。 */
+  /** 软删除无当前文章、草稿或待审核版本引用的分类，历史快照不受影响。 */
   async softDelete(id: string): Promise<void> {
     await this.transactions.run(async store => {
       await this.requireCategory(store, id);
-      if (await this.references.hasReferences(id)) throw new ConflictException('分类仍被文章或草稿引用，请先调整分类');
+      if (await this.references.hasReferences(id))
+        throw new ConflictException('分类仍被文章、草稿或待审核版本引用，请先调整分类');
       await store.softDelete(id);
     });
   }

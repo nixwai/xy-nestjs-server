@@ -19,7 +19,7 @@ export class ArticlePublicQueryService {
   /** 分页查询公开卡片，不读取正文。 */
   async list({ page, pageSize, skip }: PageQueryDto): Promise<ArticlePublicPageResponseDto> {
     if (!Number.isSafeInteger(skip + pageSize)) throw new BadRequestException('页码超出支持范围');
-    const result = await this.store.listArticles({ page, pageSize, skip, isOnline: true });
+    const result = await this.store.listPublicArticles({ page, pageSize, skip });
     const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
     return {
       ...result,

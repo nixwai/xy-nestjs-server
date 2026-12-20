@@ -115,8 +115,15 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
       isSelect: false
     });
     expect(drafts.findColumnWithPropertyName('blankMarker')?.asExpression).toContain('`cover_url` IS NULL,1,NULL');
-    for (const property of ['onlineChangedBy', 'onlineChangedByName', 'onlineChangedAt'])
-      expect(articles.findColumnWithPropertyName(property)).toMatchObject({ isNullable: false });
+    for (const property of [
+      'publishedBy',
+      'publishedByName',
+      'publishedAt',
+      'onlineChangedBy',
+      'onlineChangedByName',
+      'onlineChangedAt'
+    ])
+      expect(articles.findColumnWithPropertyName(property)).toMatchObject({ isNullable: true });
     expect(articles.findColumnWithPropertyName('onlineChangedAt')).toMatchObject({
       type: 'datetime',
       precision: 3
@@ -129,8 +136,17 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
         ['ownerId', 'blankMarker']
       ])
     );
+    expect(versions.findColumnWithPropertyName('categoryName')).toBeUndefined();
+    expect(versions.findColumnWithPropertyName('pendingMarker')).toMatchObject({
+      generatedType: 'STORED',
+      isNullable: true,
+      isInsert: false,
+      isUpdate: false,
+      isSelect: false
+    });
+    expect(versions.findColumnWithPropertyName('pendingMarker')?.asExpression).toBe("IF(`status`='pending',1,NULL)");
     expect(uniqueFields(versions.indices)).toEqual(
-      expect.arrayContaining([['articleId', 'version'], ['publishedFromDraftId']])
+      expect.arrayContaining([['articleId', 'version'], ['submittedFromDraftId'], ['articleId', 'pendingMarker']])
     );
     for (const entity of [articles, versions, drafts]) {
       expect(entity.foreignKeys).toHaveLength(0);
@@ -156,15 +172,24 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     expect(ddl.join('\n')).toMatch(/UNIQUE INDEX `\w+` \(`owner_id`, `article_id`\)/);
     expect(ddl.join('\n')).toMatch(/UNIQUE INDEX `uk_article_draft_owner_blank` \(`owner_id`, `blank_marker`\)/);
     expect(ddl.join('\n')).toMatch(/`content_sha1` char\(40\) NOT NULL/);
-    expect(ddl.join('\n')).toMatch(/`online_changed_by` bigint UNSIGNED NOT NULL/);
-    expect(ddl.join('\n')).toMatch(/`online_changed_by_name` varchar\(64\) NOT NULL/);
-    expect(ddl.join('\n')).toMatch(/`online_changed_at` datetime\(3\) NOT NULL/);
+    expect(ddl.join('\n')).toMatch(/`online_changed_by` bigint UNSIGNED NULL/);
+    expect(ddl.join('\n')).toMatch(/`online_changed_by_name` varchar\(64\) NULL/);
+    expect(ddl.join('\n')).toMatch(/`online_changed_at` datetime\(3\) NULL/);
+    expect(ddl.join('\n')).not.toContain('`category_name`');
+    expect(ddl.join('\n')).toContain('`status` varchar(16) NOT NULL');
+    expect(ddl.join('\n')).toMatch(
+      /UNIQUE INDEX `uk_article_version_article_pending` \(`article_id`, `pending_marker`\)/
+    );
     const blankExpression = source.getMetadata(ArticleDraftEntity).findColumnWithPropertyName('blankMarker')
       ?.asExpression as string;
+    const pendingExpression = source.getMetadata(ArticleVersionEntity).findColumnWithPropertyName('pendingMarker')
+      ?.asExpression as string;
     expect(ddl.join('\n')).toContain(`\`blank_marker\` int GENERATED ALWAYS AS (${blankExpression}) STORED`);
+    expect(ddl.join('\n')).toContain(`\`pending_marker\` int GENERATED ALWAYS AS (${pendingExpression}) STORED`);
     const inserts = query.mock.calls.filter(([sql]) => sql.includes('INSERT INTO `typeorm_metadata`'));
     expect(inserts.map(([, params]) => params)).toEqual([
       ['GENERATED_COLUMN', 'article_category', 'active_marker', 'IF(`deleted_at` IS NULL,1,NULL)'],
+      ['GENERATED_COLUMN', 'article_version', 'pending_marker', pendingExpression],
       ['GENERATED_COLUMN', 'article_draft', 'blank_marker', blankExpression]
     ]);
     query.mockClear();
@@ -174,6 +199,7 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     const deletes = query.mock.calls.filter(([sql]) => sql.includes('DELETE FROM `typeorm_metadata`'));
     expect(deletes.map(([, params]) => params)).toEqual([
       ['GENERATED_COLUMN', 'article_draft', 'blank_marker'],
+      ['GENERATED_COLUMN', 'article_version', 'pending_marker'],
       ['GENERATED_COLUMN', 'article_category', 'active_marker']
     ]);
   });
@@ -190,8 +216,18 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
       return marker;
     });
     expect(result).toBe(marker);
-    const [isolation, begin, draftLock, articleLock, articleRefs, draftRefs, existingDraft, previousPublish, commit] =
-      query.mock.calls;
+    const [
+      isolation,
+      begin,
+      draftLock,
+      articleLock,
+      articleRefs,
+      draftRefs,
+      versionRefs,
+      existingDraft,
+      previousPublish,
+      commit
+    ] = query.mock.calls;
     expect(isolation[0]).toBe('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     expect(begin[0]).toBe('START TRANSACTION');
     expect(commit[0]).toBe('COMMIT');
@@ -199,7 +235,7 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     expect(draftLock[0]).toMatch(/FROM `article_draft`.*`draft`\.`id` = \?.*`draft`\.`owner_id` = \?.*FOR UPDATE/);
     expect(draftLock[1]).toEqual(['17', '42']);
     expect(articleLock[0]).toMatch(/FROM `article`.*FOR UPDATE/);
-    for (const [sql] of [articleRefs, draftRefs, existingDraft, previousPublish])
+    for (const [sql] of [articleRefs, draftRefs, versionRefs, existingDraft, previousPublish])
       expect(sql).not.toContain('FOR UPDATE');
     expect(articleRefs[0]).toContain('`category_id`');
     expect(articleRefs[0]).not.toContain('`is_online`');
@@ -369,18 +405,26 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
       title: '文章标题',
       summary: '摘要',
       categoryId: '31',
-      categoryName: '历史名称',
       bodyHtml: '<p>内容</p>',
       coverUrl: 'https://example.test/cover.jpg',
       articleId: '21',
       version: 1,
+      status: 'published' as const,
+      baseVersionId: null,
       sourceVersionId: null,
-      publishedFromDraftId: '17',
+      submittedFromDraftId: '17',
+      submittedBy: '42',
+      submittedByName: '操作员',
+      submittedAt: new Date(),
       publishedBy: '42',
       publishedByName: '操作员',
-      publishedAt: new Date()
+      publishedAt: new Date(),
+      rejectedBy: null,
+      rejectedByName: null,
+      rejectedAt: null,
+      rejectReason: null
     });
-    expect(version).toMatchObject({ id, categoryName: '历史名称' });
+    expect(version).toMatchObject({ id, status: 'published', submittedFromDraftId: '17' });
     expect(query.mock.calls.map(([sql]) => sql)).toEqual([expect.stringMatching(/^INSERT INTO `article_version`/)]);
   });
 
@@ -392,16 +436,24 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
       title: '版本',
       summary: '',
       categoryId: '31',
-      categoryName: '快照',
       coverUrl: '',
       bodyHtml: '',
       articleId: '21',
       version: 1,
+      status: 'published' as const,
+      baseVersionId: null,
       sourceVersionId: null,
-      publishedFromDraftId: '17',
+      submittedFromDraftId: '17',
+      submittedBy: '42',
+      submittedByName: '操作员',
+      submittedAt: new Date(),
       publishedBy: '42',
       publishedByName: '操作员',
-      publishedAt: new Date()
+      publishedAt: new Date(),
+      rejectedBy: null,
+      rejectedByName: null,
+      rejectedAt: null,
+      rejectReason: null
     };
     const draft = {
       title: '草稿',

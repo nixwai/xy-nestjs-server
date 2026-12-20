@@ -252,9 +252,9 @@ describe('分类与文章共享 TypeORM 事务（离线）', () => {
     expect(commands.filter(sql => sql === 'START TRANSACTION')).toHaveLength(1);
     expect(commands.filter(sql => sql === 'COMMIT')).toHaveLength(1);
     expect(commands).toContainEqual(expect.stringMatching(/FROM .article_category..*deleted_at.*IS NULL.*FOR UPDATE/));
-    const references = commands.filter(sql => /SELECT 1 AS.*FROM .article(_draft)?./.test(sql));
-    expect(references).toHaveLength(2);
-    for (const sql of references) expect(sql).not.toMatch(/FOR UPDATE|article_version|is_online/);
+    const references = commands.filter(sql => /SELECT 1 AS.*FROM .article(_draft|_version)?./.test(sql));
+    expect(references).toHaveLength(3);
+    for (const sql of references) expect(sql).not.toMatch(/FOR UPDATE|is_online/);
     expect(commands.filter(sql => /FROM .article_category./.test(sql) && !sql.includes('FOR UPDATE'))).toHaveLength(1);
     expect(createRunner).toHaveBeenCalledTimes(1);
     expect(runner.isReleased).toBe(true);

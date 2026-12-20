@@ -5,7 +5,8 @@ import {
   hashArticleContent,
   normalizeArticleContent,
   sanitizeArticleHtml,
-  toClientArticleHtml
+  toClientArticleHtml,
+  toPublicArticleHtml
 } from '#/modules/article/utils/article-content.util.js';
 
 const prefix = 'https://test.local/images/';
@@ -79,6 +80,30 @@ describe('文章富文本边界', () => {
     expect(body).toContain('href="mailto:reader@example.org"');
     expect(body).toContain('href="tel:123"');
     expect(body).not.toContain('target=');
+  });
+
+  it('保存、后台回显和公开投影保留数字排版属性及列表项标识', () => {
+    const bodyHtml =
+      '<figure class="image"><img src="https://test.local/images/article/body.png" width="800" height="600"></figure>' +
+      '<table><tbody><tr><th colspan="2" rowspan="3" scope="col" span="4">标题</th></tr></tbody></table>' +
+      '<ol type="a" start="3"><li data-list-item-id="item-1" data-other="drop">列表项</li></ol>';
+    const saved = normalizeArticleContent({ ...content(), bodyHtml }, prefix);
+    for (const html of [
+      saved.bodyHtml,
+      toPublicArticleHtml(saved.bodyHtml, prefix),
+      toClientArticleHtml(saved.bodyHtml, prefix)
+    ]) {
+      expect(html).toContain('width="800"');
+      expect(html).toContain('height="600"');
+      expect(html).toContain('colspan="2"');
+      expect(html).toContain('rowspan="3"');
+      expect(html).toContain('scope="col"');
+      expect(html).toContain('span="4"');
+      expect(html).toContain('type="a"');
+      expect(html).toContain('start="3"');
+      expect(html).toContain('data-list-item-id="item-1"');
+      expect(html).not.toContain('data-other');
+    }
   });
 
   it('允许空草稿，不把合法空值转换成其他状态', () => {

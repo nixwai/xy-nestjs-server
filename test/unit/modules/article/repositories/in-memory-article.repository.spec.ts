@@ -63,15 +63,23 @@ function versionInput(articleId: string, categoryId: string, draftId: string): A
     ...publisher,
     articleId,
     categoryId,
-    categoryName: '发布时分类',
     version: 1,
     title: '发布版本',
     summary: '摘要',
     coverUrl: 'https://example.test/cover.jpg',
     bodyHtml: '<p>版本正文</p>',
+    status: 'published',
+    baseVersionId: null,
     sourceVersionId: null,
-    publishedFromDraftId: draftId,
-    publishedAt: new Date(clock)
+    submittedFromDraftId: draftId,
+    submittedBy: '11',
+    submittedByName: '发布者',
+    submittedAt: new Date(clock),
+    publishedAt: new Date(clock),
+    rejectedBy: null,
+    rejectedByName: null,
+    rejectedAt: null,
+    rejectReason: null
   };
 }
 
@@ -154,7 +162,7 @@ describe('文章内存仓储', () => {
     const input = articleInput();
     const article = await repository.createArticle(input);
     await repository.createArticle(input);
-    input.publishedAt.setUTCFullYear(1970);
+    input.publishedAt?.setUTCFullYear(1970);
     const version = await repository.createVersion(versionInput(article.id, '32', '71'));
     await repository.updateArticle(article.id, { currentVersionId: version.id, version: 1 });
     const result = await repository.listArticles(
@@ -178,11 +186,64 @@ describe('文章内存仓储', () => {
     const versions = await repository.listVersions(article.id, new PageQueryDto());
     expect(versions).toMatchObject({ total: 1, items: [{ id: version.id, title: '发布版本' }] });
     expect(versions.items.find(item => item.id === version.id)).not.toHaveProperty('bodyHtml');
-    expect(await repository.findVersion(article.id, version.id)).toMatchObject({ categoryName: '发布时分类' });
+    expect(await repository.findVersion(article.id, version.id)).toMatchObject({
+      articleId: article.id,
+      version: 1,
+      status: 'published'
+    });
     await expect(repository.createVersion(versionInput(article.id, '31', '72'))).rejects.toThrow(DomainConflictError);
     await expect(repository.createVersion({ ...versionInput(article.id, '31', '71'), version: 2 })).rejects.toThrow(
       DomainConflictError
     );
+  });
+
+  it('待审核列表只返回待审核版本，按提交时间倒序并支持筛选分页', async () => {
+    const repository = new InMemoryArticleRepository(new MemoryTransactionContext());
+    const first = await repository.createVersion({
+      ...versionInput('1', '31', '71'),
+      status: 'pending',
+      title: '待审核一',
+      submittedByName: '运营',
+      submittedAt: new Date(clock)
+    });
+    const second = await repository.createVersion({
+      ...versionInput('2', '31', '72'),
+      status: 'pending',
+      title: '待审核二',
+      submittedByName: '运营',
+      submittedAt: new Date('2026-12-05T10:00:00.000Z')
+    });
+    await repository.createVersion({
+      ...versionInput('3', '31', '73'),
+      status: 'rejected',
+      title: '待审核三',
+      submittedByName: '运营',
+      submittedAt: new Date('2026-12-06T10:00:00.000Z')
+    });
+    await repository.createVersion({
+      ...versionInput('4', '32', '74'),
+      status: 'pending',
+      title: '其他分类',
+      submittedByName: '运营',
+      submittedAt: new Date('2026-12-06T10:00:00.000Z')
+    });
+
+    const result = await repository.listReviewVersions(
+      Object.assign(new PageQueryDto(), {
+        title: '待审核',
+        categoryId: '31',
+        submittedByName: '运营',
+        submittedFrom: '2026-12-04T00:00:00.000Z',
+        submittedTo: '2026-12-05T23:59:59.999Z',
+        page: 1,
+        pageSize: 1
+      })
+    );
+
+    expect(result).toMatchObject({ total: 2, page: 1, pageSize: 1, totalPages: 2, hasNextPage: true });
+    expect(result.items).toEqual([expect.objectContaining({ id: second.id, version: 1, status: 'pending' })]);
+    expect(result.items[0]).not.toHaveProperty('bodyHtml');
+    expect(first.submittedFromDraftId).toBe('71');
   });
 
   it('关联草稿按文章和本人唯一，多个新草稿仍可并存且列表不暴露内容', async () => {
@@ -262,14 +323,14 @@ describe('文章内存仓储', () => {
     const article = await repository.createArticle(input);
     await repository.updateArticle(article.id, { currentVersionId: '81', version: 1 });
     article.createdAt.setUTCFullYear(1970);
-    input.publishedAt.setUTCFullYear(1970);
+    input.publishedAt?.setUTCFullYear(1970);
     const update = { publishedAt: new Date(clock), isOnline: false };
     await repository.updateArticle(article.id, update);
     update.publishedAt.setUTCFullYear(1970);
     const page = await repository.listArticles(new PageQueryDto());
     const row = page.items.find(item => item.id === article.id);
     if (!row) throw new Error('缺少文章');
-    row.publishedAt.setUTCFullYear(1970);
+    row.publishedAt?.setUTCFullYear(1970);
     expect(await repository.findArticle(article.id)).toMatchObject({ publishedAt: new Date(clock), isOnline: false });
     const draft = await repository.createDraft(draftInput());
     const draftPage = await repository.listDrafts('11', new PageQueryDto());

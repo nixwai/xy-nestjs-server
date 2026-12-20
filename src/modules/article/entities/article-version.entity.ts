@@ -1,11 +1,14 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import type { ArticleVersionStatus } from '../types/article.types.js';
 
-/** 不可变的文章发布快照。 */
+/** 带审核状态的文章内容版本快照。 */
 @Entity({ name: 'article_version' })
 @Index('uk_article_version_article_version', ['articleId', 'version'], { unique: true })
-@Index('uk_article_version_published_from_draft', ['publishedFromDraftId'], { unique: true })
+@Index('uk_article_version_submitted_from_draft', ['submittedFromDraftId'], { unique: true })
+@Index('uk_article_version_article_pending', ['articleId', 'pendingMarker'], { unique: true })
+@Index('idx_article_version_review_page', ['status', 'submittedAt', 'id'])
 export class ArticleVersionEntity {
-  /** 发布版本主键。 */
+  /** 版本主键。 */
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true })
   id!: string;
 
@@ -13,31 +16,27 @@ export class ArticleVersionEntity {
   @Column({ type: 'bigint', unsigned: true })
   articleId!: string;
 
-  /** 文章内的发布序号。 */
+  /** 文章内递增的版本序号。 */
   @Column({ type: 'int', unsigned: true })
   version!: number;
 
-  /** 发布标题。 */
+  /** 版本标题。 */
   @Column({ type: 'varchar', length: 255 })
   title!: string;
 
-  /** 发布摘要。 */
+  /** 版本摘要。 */
   @Column({ type: 'text' })
   summary!: string;
 
-  /** 发布时的分类 ID。 */
+  /** 版本分类 ID。 */
   @Column({ type: 'bigint', unsigned: true })
   categoryId!: string;
 
-  /** 发布时的分类名称快照，分类改名或删除后历史仍显示当时名称。 */
-  @Column({ type: 'varchar', length: 128 })
-  categoryName!: string;
-
-  /** 发布时的封面 URL。 */
+  /** 版本封面存储路径。 */
   @Column({ type: 'text' })
   coverUrl!: string;
 
-  /** 发布时的 HTML 正文。 */
+  /** 版本 HTML 正文。 */
   @Column({ type: 'longtext' })
   bodyHtml!: string;
 
@@ -45,19 +44,67 @@ export class ArticleVersionEntity {
   @Column({ type: 'bigint', unsigned: true, nullable: true })
   sourceVersionId!: string | null;
 
-  /** 发布后已消耗的草稿 ID。 */
-  @Column({ type: 'bigint', unsigned: true })
-  publishedFromDraftId!: string;
+  /** 提交审核时文章当前版本 ID，新文章为空。 */
+  @Column({ type: 'bigint', unsigned: true, nullable: true })
+  baseVersionId!: string | null;
 
-  /** 发布管理员 ID。 */
-  @Column({ type: 'bigint', unsigned: true })
-  publishedBy!: string;
+  /** 版本审核状态。 */
+  @Column({ type: 'varchar', length: 16 })
+  status!: ArticleVersionStatus;
 
-  /** 发布时的管理员名称。 */
+  /** 本次提交消费的草稿 ID。 */
+  @Column({ type: 'bigint', unsigned: true })
+  submittedFromDraftId!: string;
+
+  /** 提交审核管理员 ID。 */
+  @Column({ type: 'bigint', unsigned: true })
+  submittedBy!: string;
+
+  /** 提交审核管理员名称。 */
   @Column({ type: 'varchar', length: 64 })
-  publishedByName!: string;
+  submittedByName!: string;
 
-  /** 发布时间。 */
+  /** 提交审核时间。 */
   @Column({ type: 'datetime', precision: 3 })
-  publishedAt!: Date;
+  submittedAt!: Date;
+
+  /** 审核发布管理员 ID。 */
+  @Column({ type: 'bigint', unsigned: true, nullable: true })
+  publishedBy!: string | null;
+
+  /** 审核发布管理员名称。 */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  publishedByName!: string | null;
+
+  /** 审核发布时间。 */
+  @Column({ type: 'datetime', precision: 3, nullable: true })
+  publishedAt!: Date | null;
+
+  /** 驳回管理员 ID。 */
+  @Column({ type: 'bigint', unsigned: true, nullable: true })
+  rejectedBy!: string | null;
+
+  /** 驳回管理员名称。 */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  rejectedByName!: string | null;
+
+  /** 驳回时间。 */
+  @Column({ type: 'datetime', precision: 3, nullable: true })
+  rejectedAt!: Date | null;
+
+  /** 可选的驳回原因。 */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  rejectReason!: string | null;
+
+  /** 使待审核版本在同一文章内唯一的生成列。 */
+  @Column({
+    type: 'int',
+    asExpression: "IF(`status`='pending',1,NULL)",
+    generatedType: 'STORED',
+    nullable: true,
+    insert: false,
+    update: false,
+    select: false
+  })
+  pendingMarker!: number | null;
 }
