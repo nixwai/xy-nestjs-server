@@ -201,7 +201,7 @@ describe('分类与文章共享内存事务', () => {
     const article = await writer;
     expect(await observer.findById(category.id)).toMatchObject({ name: '已发布分类' });
     expect(await articles.findArticle(article.id)).toEqual(article);
-    expect(await articles.hasCategoryReferences(category.id)).toBe(true);
+    expect(await articles.hasCategoryReferences(category.id)).toBe(false);
   });
 
   it('分类删除事务等待文章写入提交后再判断引用，不删除已被引用的分类', async () => {

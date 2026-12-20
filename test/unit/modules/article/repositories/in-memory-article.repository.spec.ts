@@ -197,6 +197,25 @@ describe('文章内存仓储', () => {
     );
   });
 
+  it('an article shell without a current version does not occupy its category', async () => {
+    const repository = new InMemoryArticleRepository(new MemoryTransactionContext());
+    const article = await repository.createArticle(articleInput());
+
+    expect(await repository.hasCategoryReferences('31')).toBe(false);
+
+    const pending = await repository.createVersion({
+      ...versionInput(article.id, '31', '71'),
+      status: 'pending'
+    });
+    expect(await repository.hasCategoryReferences('31')).toBe(true);
+
+    await repository.updateVersion(pending.id, { status: 'rejected' });
+    expect(await repository.hasCategoryReferences('31')).toBe(false);
+
+    await repository.updateArticle(article.id, { currentVersionId: pending.id, version: 1 });
+    expect(await repository.hasCategoryReferences('31')).toBe(true);
+  });
+
   it('待审核列表只返回待审核版本，按提交时间倒序并支持筛选分页', async () => {
     const repository = new InMemoryArticleRepository(new MemoryTransactionContext());
     const first = await repository.createVersion({

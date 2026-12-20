@@ -223,10 +223,10 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
     );
   }
 
-  /** 检查当前文章、草稿和待审核版本的分类引用。 */
+  /** 正式文章、草稿和待审核版本的分类引用。 */
   async hasCategoryReferences(id: string): Promise<boolean> {
     return (
-      [...this.state.articles.values()].some(item => item.categoryId === id) ||
+      [...this.state.articles.values()].some(item => item.categoryId === id && item.currentVersionId !== null) ||
       [...this.state.drafts.values()].some(item => item.categoryId === id) ||
       [...this.state.versions.values()].some(item => item.categoryId === id && item.status === 'pending')
     );

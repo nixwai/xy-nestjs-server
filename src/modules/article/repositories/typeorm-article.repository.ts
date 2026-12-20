@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { IsNull, Not } from 'typeorm';
 import type {
   ObjectLiteral,
   QueryDeepPartialEntity,
@@ -335,10 +336,10 @@ export class TypeOrmArticleRepository implements ArticleStore {
     return createPageResult(items.map(toDraftMetadata), total, query);
   }
 
-  /** 读取当前文章、草稿和待审核版本对分类的引用。 */
+  /** 正式文章、草稿和待审核版本对分类的引用。 */
   async hasCategoryReferences(id: string): Promise<boolean> {
     return (
-      (await this.articles.existsBy({ categoryId: id })) ||
+      (await this.articles.existsBy({ categoryId: id, currentVersionId: Not(IsNull()) })) ||
       (await this.drafts.existsBy({ categoryId: id })) ||
       (await this.versions.existsBy({ categoryId: id, status: 'pending' }))
     );

@@ -238,6 +238,7 @@ describe('文章 TypeORM 持久化契约（离线）', () => {
     for (const [sql] of [articleRefs, draftRefs, versionRefs, existingDraft, previousPublish])
       expect(sql).not.toContain('FOR UPDATE');
     expect(articleRefs[0]).toContain('`category_id`');
+    expect(articleRefs[0]).toMatch(/NOT\(.*`current_version_id` IS NULL\)/);
     expect(articleRefs[0]).not.toContain('`is_online`');
     expect(draftRefs[0]).toContain('`category_id`');
     expect(previousPublish[1]).toEqual(['17', '42']);

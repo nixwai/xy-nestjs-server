@@ -604,6 +604,45 @@ describe('文章管理HTTP契约', () => {
     expect(publicDetail.body.data.title).toBe(original.title);
   });
 
+  it('deleting the restored draft after first rejection releases the old category', async () => {
+    const oldCategory = await category();
+    const draft = await prepare('alice', oldCategory.id);
+    const submitted = await submitDraft(draft, null);
+    const rejected = await post<{ draftId: string }>(
+      'review/reject',
+      { versionId: submitted.versionId, expectedCurrentVersionId: null },
+      'bob'
+    );
+    const restored = await get<ArticleDraft>('draft/detail', { id: rejected.draftId });
+
+    await post('draft/hard-delete', { id: restored.id, revision: restored.revision });
+    await post('category/soft-delete', { id: oldCategory.id });
+  });
+
+  it('moving and abandoning the restored draft after first rejection releases the old category', async () => {
+    const oldCategory = await category();
+    const newCategory = await category();
+    const draft = await prepare('alice', oldCategory.id);
+    const submitted = await submitDraft(draft, null);
+    const rejected = await post<{ draftId: string }>(
+      'review/reject',
+      { versionId: submitted.versionId, expectedCurrentVersionId: null },
+      'bob'
+    );
+    const restored = await get<ArticleDraft>('draft/detail', { id: rejected.draftId });
+    const moved = await post<ArticleDraft>('draft/save', {
+      id: restored.id,
+      revision: restored.revision,
+      title: restored.title,
+      summary: restored.summary,
+      categoryId: newCategory.id,
+      coverUrl: restored.coverUrl,
+      bodyHtml: restored.bodyHtml
+    });
+
+    await post('draft/hard-delete', { id: moved.id, revision: moved.revision });
+    await post('category/soft-delete', { id: oldCategory.id });
+  });
   it('历史版本切换必须显式重置，旧页面修订不能覆盖', async () => {
     const { published } = await publishPrepared();
     const firstDraft = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
