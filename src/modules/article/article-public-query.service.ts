@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { PageQueryDto } from '#/common/dto/index.js';
 import { ResourceUrlService } from '#/common/services/index.js';
 import { ARTICLE_IMAGE_PREFIX } from './constants/article.constant.js';
@@ -10,6 +10,8 @@ import { toClientArticleHtml, toPublicArticleImageUrl } from './utils/article-co
 /** 提供已上架文章的公开查询及详情阅读计数。 */
 @Injectable()
 export class ArticlePublicQueryService {
+  private readonly logger = new Logger(ArticlePublicQueryService.name);
+
   /** 注入文章存储与公开图片地址生成能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
@@ -39,7 +41,16 @@ export class ArticlePublicQueryService {
     if (!version) throw new NotFoundException('文章不存在');
     const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
     const bodyHtml = toClientArticleHtml(version.bodyHtml, imagePrefix);
-    if (recordRead && !(await this.store.incrementReadCount(article.id))) throw new NotFoundException('文章不存在');
+    if (recordRead) void this.recordRead(article.id);
     return { id: article.id, title: version.title, summary: version.summary, bodyHtml };
+  }
+
+  /** 异步记录正文阅读量，不影响已成功读取的正文响应。 */
+  private async recordRead(id: string): Promise<void> {
+    try {
+      if (!(await this.store.incrementReadCount(id))) this.logger.warn(`文章阅读量未更新: ${id}`);
+    } catch (error) {
+      this.logger.error(`文章阅读量统计失败: ${id}`, error instanceof Error ? error.stack : String(error));
+    }
   }
 }
