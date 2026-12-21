@@ -20,15 +20,21 @@ describe('文章接口公开文档契约', () => {
   it('分类领域归位后保留接口路径、请求方法和公开草稿模型', () => {
     expect(document.paths['/api/article/category/list']).toHaveProperty('get');
     expect(document.paths['/api/article/category/update']).toHaveProperty('post');
-    expect(document.paths['/api/article/publish']).toHaveProperty('post');
     expect(document.paths['/api/article/content']).toHaveProperty('get');
+    expect(document.paths['/api/article/review/submit']).toHaveProperty('post');
+    expect(document.paths['/api/article/review/list']).toHaveProperty('get');
+    expect(document.paths['/api/article/review/detail']).toHaveProperty('get');
+    expect(document.paths['/api/article/review/publish']).toHaveProperty('post');
+    expect(document.paths['/api/article/review/reject']).toHaveProperty('post');
+    expect(document.paths['/api/article/publish']).toBeUndefined();
     const draft = document.components?.schemas?.ArticleDraftResponseDto;
     expect(draft).toMatchObject({
       type: 'object',
       properties: {
         revision: { type: 'number' },
         articleId: { type: 'string', nullable: true },
-        coverUrl: { type: 'string', nullable: true }
+        coverUrl: { type: 'string', nullable: true },
+        rejectReason: { type: 'string', nullable: true }
       }
     });
     expect(JSON.stringify(draft)).not.toContain('ownerId');
@@ -91,5 +97,6 @@ describe('文章接口公开文档契约', () => {
       properties: { versionId: { type: 'string' }, bodyHtml: { type: 'string' }, isOnline: { type: 'boolean' } }
     });
     expect(JSON.stringify(content)).not.toContain('publishedFromDraftId');
+    expect(JSON.stringify(content)).not.toContain('submittedFromDraftId');
   });
 });

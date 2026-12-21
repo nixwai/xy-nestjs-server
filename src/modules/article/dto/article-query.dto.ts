@@ -51,11 +51,40 @@ export class ArticleQueryDto extends ArticleDraftQueryDto {
   isOnline?: boolean;
 }
 
-/** 查询指定文章的历史发布版本。 */
+/** 查询指定文章的历史版本。 */
 export class ArticleVersionQueryDto extends PageQueryDto {
   /** 正式文章主键。 */
   @ApiProperty({ type: String })
   @IsString({ message: '文章 ID 必须为字符串' })
   @Matches(/^[1-9][0-9]{0,19}$/, { message: '文章 ID 必须为正整数字符串' })
   articleId!: string;
+}
+
+/** 查询全部待审核文章。 */
+export class ArticleReviewQueryDto extends ArticleDraftQueryDto {
+  /** 提交人账号关键词。 */
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString({ message: '提交人必须为字符串' })
+  @MaxLength(128, { message: '提交人过长' })
+  submittedByName?: string;
+  /** 提交时间起点。 */
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true }, { message: '提交开始时间格式无效' })
+  submittedFrom?: string;
+  /** 提交时间终点。 */
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true }, { message: '提交结束时间格式无效' })
+  submittedTo?: string;
+}
+
+/** 按版本主键查询待审核文章详情。 */
+export class ArticleReviewDetailQueryDto {
+  /** 待审核版本主键。 */
+  @ApiProperty({ type: String, pattern: /^[1-9][0-9]{0,19}$/ })
+  @IsString({ message: '版本 ID 必须为字符串' })
+  @Matches(/^[1-9][0-9]{0,19}$/, { message: '版本 ID 必须为正整数字符串' })
+  versionId!: string;
 }

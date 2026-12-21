@@ -33,7 +33,7 @@ export class ArticleDraftController {
 
   /** 查询本人的草稿概要。 */
   @Get('list')
-  @RequirePermission(PermissionCode.ARTICLE_READ)
+  @RequirePermission(PermissionCode.ARTICLE_EDIT)
   @ApiQuery({ type: ArticleDraftQueryDto })
   @ApiOperation({ summary: '查询我的文章草稿' })
   @ApiOkResponseData(ArticleDraftPageResponseDto)
@@ -43,7 +43,7 @@ export class ArticleDraftController {
 
   /** 查询本人的完整草稿。 */
   @Get('detail')
-  @RequirePermission(PermissionCode.ARTICLE_READ)
+  @RequirePermission(PermissionCode.ARTICLE_EDIT)
   @ApiQuery({ type: ArticleIdDto })
   @ApiOperation({ summary: '读取本人文章草稿' })
   @ApiOkResponseData(ArticleDraftResponseDto)

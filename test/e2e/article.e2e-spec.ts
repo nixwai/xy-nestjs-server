@@ -45,7 +45,7 @@ describe('文章管理HTTP契约', () => {
     const permissions = app.get<PermissionRepository>(PERMISSION_REPOSITORY);
     const publicKey = (await request(app.getHttpServer()).get('/api/auth/admin/public-key')).body.data
       .publicKey as string;
-    for (const name of ['alice', 'bob', 'root', 'reader', 'outsider']) {
+    for (const name of ['alice', 'bob', 'root', 'reader', 'editor', 'outsider']) {
       const password = createTestPassword(name);
       const id = await seedAdmin(admins, `article-${name}`, password, name === 'root');
       if (name !== 'root')
@@ -56,9 +56,11 @@ describe('文章管理HTTP契约', () => {
           id,
           name === 'reader'
             ? [PermissionCode.ARTICLE_READ]
-            : name === 'outsider'
-              ? [PermissionCode.ARTICLE_CATEGORY_READ]
-              : Object.values(PermissionCode).filter(code => code.startsWith('article.')),
+            : name === 'editor'
+              ? [PermissionCode.ARTICLE_READ, PermissionCode.ARTICLE_EDIT]
+              : name === 'outsider'
+                ? [PermissionCode.ARTICLE_CATEGORY_READ]
+                : Object.values(PermissionCode).filter(code => code.startsWith('article.')),
           'article'
         );
       const login = await request(app.getHttpServer())
@@ -124,13 +126,26 @@ describe('文章管理HTTP契约', () => {
     );
   }
 
-  async function publishPrepared(user = 'alice') {
-    const draft = await prepare(user);
-    const published = await post<Published>(
-      'publish',
-      { id: draft.id, revision: draft.revision, expectedCurrentVersionId: null },
+  async function submitDraft(draft: ArticleDraft, expectedCurrentVersionId: string | null, user = 'alice') {
+    return post<{ articleId: string; versionId: string; version: number; status: string }>(
+      'review/submit',
+      { id: draft.id, revision: draft.revision, expectedCurrentVersionId },
       user
     );
+  }
+
+  async function publishReview(versionId: string, expectedCurrentVersionId: string | null, user = 'alice') {
+    return post<Published>('review/publish', { versionId, expectedCurrentVersionId }, user);
+  }
+
+  async function submitAndPublish(draft: ArticleDraft, expectedCurrentVersionId: string | null, user = 'alice') {
+    const submitted = await submitDraft(draft, expectedCurrentVersionId, user);
+    return publishReview(submitted.versionId, expectedCurrentVersionId, user);
+  }
+
+  async function publishPrepared(user = 'alice') {
+    const draft = await prepare(user);
+    const published = await submitAndPublish(draft, null, user);
     return { draft, published };
   }
 
@@ -246,11 +261,7 @@ describe('文章管理HTTP契约', () => {
     const readDetail = async () =>
       (await publicDetail({ id: articleId }).expect(200).expect('Cache-Control', 'no-store')).body;
     expect((await readDetail()).data.title).toBe(first.draft.title);
-    await post<Published>('publish', {
-      id: saved.id,
-      revision: saved.revision,
-      expectedCurrentVersionId: first.published.versionId
-    });
+    await submitAndPublish(saved, first.published.versionId);
 
     const detail = await readDetail();
     expect(detail).toEqual({
@@ -325,11 +336,7 @@ describe('文章管理HTTP契约', () => {
     expect(offline).toMatchObject({ isOnline: false, version: 1, currentVersionId: published.versionId, coverUrl });
     expect(await getListedArticle()).toMatchObject({ coverUrl, isOnline: false });
 
-    const second = await post<Published>('publish', {
-      id: saved.id,
-      revision: saved.revision,
-      expectedCurrentVersionId: published.versionId
-    });
+    const second = await submitAndPublish(saved, published.versionId);
     const publishedSummary = { isOnline: true, version: 2, currentVersionId: second.versionId, coverUrl: nextCoverUrl };
     expect(await getListedArticle()).toMatchObject(publishedSummary);
     expect(await get<ArticleSummary>('detail', { id: published.articleId })).toMatchObject(publishedSummary);
@@ -343,17 +350,19 @@ describe('文章管理HTTP契约', () => {
     expect(new Set(opened.map(item => item.draft.id)).size).toBe(1);
   });
 
-  it('两人编辑允许冲突确认后发布，先发布不删除另一人的草稿', async () => {
+  it('提交审核强校验线上版本，冲突保留草稿并可加载最新版本重新提交', async () => {
     const { published } = await publishPrepared();
     const a = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
     const b = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId }, 'bob')).draft;
-    const v2 = await post<Published>('publish', {
-      id: a.id,
-      revision: a.revision,
-      expectedCurrentVersionId: published.versionId
-    });
+    const v2 = await submitAndPublish(a, published.versionId);
     await expectCode(
-      'publish',
+      'review/submit',
+      { id: b.id, revision: b.revision, expectedCurrentVersionId: v2.versionId },
+      40901,
+      'bob'
+    );
+    await expectCode(
+      'review/submit',
       { id: b.id, revision: b.revision, expectedCurrentVersionId: published.versionId },
       40901,
       'bob'
@@ -361,41 +370,283 @@ describe('文章管理HTTP契约', () => {
     expect((await get<ArticleDraft>('draft/detail', { id: b.id }, 'bob')).id).toBe(b.id);
     const current = await get<ArticleSummary>('detail', { id: published.articleId }, 'bob');
     expect(current.currentVersionId).toBe(v2.versionId);
-    const v3 = await post<Published>(
-      'publish',
-      { id: b.id, revision: b.revision, expectedCurrentVersionId: current.currentVersionId },
+    const reset = await post<ArticleDraft>(
+      'draft/reset',
+      { id: b.id, revision: b.revision, sourceVersionId: current.currentVersionId },
       'bob'
     );
+    const v3 = await submitAndPublish(reset, current.currentVersionId, 'bob');
     expect(v3.version).toBe(3);
   });
 
-  it('确认期间线上再次变化仍返回冲突，不能绕过第二次版本校验', async () => {
-    const { published } = await publishPrepared();
-    const b = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId }, 'bob')).draft;
+  it('一篇文存在待审核版本时阻止再次提交和编辑，审核列表可预览并发布', async () => {
+    const { draft: original, published } = await publishPrepared();
     const a = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
-    const v2 = await post<Published>('publish', {
+    const b = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId }, 'bob')).draft;
+    const edited = await post<ArticleDraft>('draft/save', {
       id: a.id,
       revision: a.revision,
-      expectedCurrentVersionId: published.versionId
+      title: '待审核标题',
+      summary: a.summary,
+      categoryId: a.categoryId,
+      coverUrl: a.coverUrl,
+      bodyHtml: '<p>待审核正文</p>'
     });
-    const next = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
-    await post<Published>('publish', { id: next.id, revision: next.revision, expectedCurrentVersionId: v2.versionId });
+    const submitted = await submitDraft(edited, published.versionId, 'alice');
     await expectCode(
-      'publish',
-      { id: b.id, revision: b.revision, expectedCurrentVersionId: v2.versionId },
-      40901,
+      'review/submit',
+      { id: b.id, revision: b.revision, expectedCurrentVersionId: published.versionId },
+      40903,
       'bob'
     );
+    const blocked = await request(app.getHttpServer())
+      .get('/api/article/draft/detail')
+      .set('Authorization', `Bearer ${tokens.bob}`)
+      .query({ id: b.id });
+    expect(blocked.body).toMatchObject({ code: 40903, data: null });
+    const reviewList = await get<{ items: object[] }>('review/list');
+    expect(reviewList.items).toContainEqual(
+      expect.objectContaining({
+        versionId: submitted.versionId,
+        articleId: published.articleId,
+        version: 2,
+        status: 'pending',
+        currentVersionId: published.versionId
+      })
+    );
+    const reviewDetail = await get<{ versionId: string; title: string; isNewArticle: boolean }>('review/detail', {
+      versionId: submitted.versionId
+    });
+    expect(reviewDetail).toMatchObject({ versionId: submitted.versionId, title: '待审核标题', isNewArticle: false });
+    const publicBefore = await request(app.getHttpServer())
+      .get('/api/article/public/detail')
+      .query({ id: published.articleId })
+      .expect(200);
+    expect(publicBefore.body.data.title).toBe(original.title);
+    await publishReview(submitted.versionId, published.versionId, 'alice');
+    const publicAfter = await request(app.getHttpServer())
+      .get('/api/article/public/detail')
+      .query({ id: published.articleId })
+      .expect(200);
+    expect(publicAfter.body.data.title).toBe('待审核标题');
   });
 
+  it('编辑者可提交审核但不能审核，只读管理员可查看列表和预览，旧发布接口已移除', async () => {
+    const selectedCategory = await category();
+    const draft = await prepare('editor', selectedCategory.id);
+    const submitted = await submitDraft(draft, null, 'editor');
+
+    const reviewList = await get<{ items: Array<Record<string, unknown>> }>(
+      'review/list',
+      { title: draft.title },
+      'reader'
+    );
+    expect(reviewList.items).toContainEqual(
+      expect.objectContaining({
+        versionId: submitted.versionId,
+        articleId: submitted.articleId,
+        version: 1,
+        status: 'pending',
+        submittedByName: 'article-editor',
+        currentVersionId: null,
+        isNewArticle: true
+      })
+    );
+    const reviewDetail = await get<{ versionId: string; title: string; bodyHtml: string; status: string }>(
+      'review/detail',
+      { versionId: submitted.versionId },
+      'reader'
+    );
+    expect(reviewDetail).toMatchObject({
+      versionId: submitted.versionId,
+      title: draft.title,
+      status: 'pending',
+      bodyHtml: expect.stringContaining(draft.bodyHtml)
+    });
+    const editorReviewDetail = await get<{ categoryName: string; isNewArticle: boolean }>(
+      'review/detail',
+      { versionId: submitted.versionId },
+      'editor'
+    );
+    expect(editorReviewDetail).toMatchObject({ categoryName: selectedCategory.name, isNewArticle: true });
+
+    await expectCode(
+      'review/publish',
+      { versionId: submitted.versionId, expectedCurrentVersionId: null },
+      40300,
+      'editor'
+    );
+    await expectCode(
+      'review/reject',
+      { versionId: submitted.versionId, expectedCurrentVersionId: null },
+      40300,
+      'editor'
+    );
+    await expectCode(
+      'review/submit',
+      { id: draft.id, revision: draft.revision, expectedCurrentVersionId: null },
+      40300,
+      'reader'
+    );
+
+    const outsiderList = await request(app.getHttpServer())
+      .get('/api/article/review/list')
+      .set('Authorization', `Bearer ${tokens.outsider}`)
+      .expect(200);
+    expect(outsiderList.body).toMatchObject({ code: 40300, data: null });
+    const anonymousList = await request(app.getHttpServer()).get('/api/article/review/list');
+    expect(anonymousList.body).toMatchObject({ code: 40100, data: null });
+
+    const publicList = await request(app.getHttpServer())
+      .get('/api/article/public/list')
+      .query({ page: 1, pageSize: 100 })
+      .expect(200);
+    expect(publicList.body.data.items.some((item: { id: string }) => item.id === submitted.articleId)).toBe(false);
+    const publicDetail = await request(app.getHttpServer())
+      .get('/api/article/public/detail')
+      .query({ id: submitted.articleId })
+      .expect(404);
+    expect(publicDetail.body).toMatchObject({ code: 40400, data: null });
+
+    const legacyPublish = await request(app.getHttpServer())
+      .post('/api/article/publish')
+      .set('Authorization', `Bearer ${tokens.alice}`)
+      .send({ id: submitted.articleId, revision: draft.revision, expectedCurrentVersionId: null })
+      .expect(200);
+    expect(legacyPublish.body).toMatchObject({ code: 40400, data: null });
+  });
+
+  it('审核驳回记录可选原因并恢复提交人草稿，重新提交使用递增版本号', async () => {
+    const { draft: original, published } = await publishPrepared();
+    const editing = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId }, 'editor'))
+      .draft;
+    const saved = await post<ArticleDraft>(
+      'draft/save',
+      {
+        id: editing.id,
+        revision: editing.revision,
+        title: `审核驳回-${randomUUID().slice(0, 8)}`,
+        summary: editing.summary,
+        categoryId: editing.categoryId,
+        coverUrl: editing.coverUrl,
+        bodyHtml: '<p>待审核驳回正文</p>'
+      },
+      'editor'
+    );
+    const submitted = await submitDraft(saved, published.versionId, 'editor');
+    const rejected = await post<{ versionId: string; status: string; draftId: string }>(
+      'review/reject',
+      { versionId: submitted.versionId, expectedCurrentVersionId: published.versionId, reason: '  请补充来源  ' },
+      'alice'
+    );
+    expect(rejected).toMatchObject({ versionId: submitted.versionId, status: 'rejected' });
+    await expectCode(
+      'review/publish',
+      { versionId: submitted.versionId, expectedCurrentVersionId: published.versionId },
+      40904,
+      'alice'
+    );
+
+    const restored = await get<ArticleDraft>('draft/detail', { id: rejected.draftId }, 'editor');
+    expect(restored).toMatchObject({
+      id: rejected.draftId,
+      articleId: published.articleId,
+      sourceVersionId: submitted.versionId,
+      baseVersionId: published.versionId,
+      title: saved.title,
+      bodyHtml: saved.bodyHtml,
+      rejectReason: '请补充来源'
+    });
+
+    const resubmitted = await submitDraft(restored, published.versionId, 'editor');
+    expect(resubmitted).toMatchObject({ version: 3, status: 'pending' });
+    const rejectedAgain = await post<{ versionId: string; status: string; draftId: string }>(
+      'review/reject',
+      { versionId: resubmitted.versionId, expectedCurrentVersionId: published.versionId },
+      'bob'
+    );
+    expect(rejectedAgain).toMatchObject({ versionId: resubmitted.versionId, status: 'rejected' });
+    const secondRestored = await get<ArticleDraft>('draft/detail', { id: rejectedAgain.draftId }, 'editor');
+    expect(secondRestored.rejectReason).toBeNull();
+
+    const versions = await get<{ items: Array<Record<string, unknown>> }>('version/list', {
+      articleId: published.articleId
+    });
+    expect(versions.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: published.versionId,
+          version: 1,
+          title: original.title,
+          status: 'published',
+          publishedByName: 'article-alice'
+        }),
+        expect.objectContaining({
+          id: submitted.versionId,
+          version: 2,
+          status: 'rejected',
+          rejectedByName: 'article-alice',
+          rejectReason: '请补充来源'
+        }),
+        expect.objectContaining({
+          id: resubmitted.versionId,
+          version: 3,
+          status: 'rejected',
+          rejectedByName: 'article-bob',
+          rejectReason: null
+        })
+      ])
+    );
+    const publicDetail = await request(app.getHttpServer())
+      .get('/api/article/public/detail')
+      .query({ id: published.articleId })
+      .expect(200);
+    expect(publicDetail.body.data.title).toBe(original.title);
+  });
+
+  it('deleting the restored draft after first rejection releases the old category', async () => {
+    const oldCategory = await category();
+    const draft = await prepare('alice', oldCategory.id);
+    const submitted = await submitDraft(draft, null);
+    const rejected = await post<{ draftId: string }>(
+      'review/reject',
+      { versionId: submitted.versionId, expectedCurrentVersionId: null },
+      'bob'
+    );
+    const restored = await get<ArticleDraft>('draft/detail', { id: rejected.draftId });
+
+    await post('draft/hard-delete', { id: restored.id, revision: restored.revision });
+    await post('category/soft-delete', { id: oldCategory.id });
+  });
+
+  it('moving and abandoning the restored draft after first rejection releases the old category', async () => {
+    const oldCategory = await category();
+    const newCategory = await category();
+    const draft = await prepare('alice', oldCategory.id);
+    const submitted = await submitDraft(draft, null);
+    const rejected = await post<{ draftId: string }>(
+      'review/reject',
+      { versionId: submitted.versionId, expectedCurrentVersionId: null },
+      'bob'
+    );
+    const restored = await get<ArticleDraft>('draft/detail', { id: rejected.draftId });
+    const moved = await post<ArticleDraft>('draft/save', {
+      id: restored.id,
+      revision: restored.revision,
+      title: restored.title,
+      summary: restored.summary,
+      categoryId: newCategory.id,
+      coverUrl: restored.coverUrl,
+      bodyHtml: restored.bodyHtml
+    });
+
+    await post('draft/hard-delete', { id: moved.id, revision: moved.revision });
+    await post('category/soft-delete', { id: oldCategory.id });
+  });
   it('历史版本切换必须显式重置，旧页面修订不能覆盖', async () => {
     const { published } = await publishPrepared();
     const firstDraft = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
-    const v2 = await post<Published>('publish', {
-      id: firstDraft.id,
-      revision: firstDraft.revision,
-      expectedCurrentVersionId: published.versionId
-    });
+    const v2 = await submitAndPublish(firstDraft, published.versionId);
     const currentDraft = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
     const historical = await post<{ draft: ArticleDraft }>('draft/open', {
       articleId: published.articleId,
@@ -414,15 +665,7 @@ describe('文章管理HTTP契约', () => {
       { id: currentDraft.id, revision: currentDraft.revision, sourceVersionId: v2.versionId },
       40902
     );
-    expect(
-      (
-        await post<Published>('publish', {
-          id: reset.id,
-          revision: reset.revision,
-          expectedCurrentVersionId: v2.versionId
-        })
-      ).version
-    ).toBe(3);
+    expect((await submitAndPublish(reset, v2.versionId)).version).toBe(3);
   });
 
   it('草稿CAS阻止双标签页旧保存及旧删除', async () => {
@@ -470,7 +713,7 @@ describe('文章管理HTTP契约', () => {
       await expectCode('draft/reset', { id: draft.id, revision: draft.revision, sourceVersionId: '1' }, 40400, user);
       await expectCode('draft/hard-delete', { id: draft.id, revision: draft.revision }, 40400, user);
       await expectCode(
-        'publish',
+        'review/submit',
         { id: draft.id, revision: draft.revision, expectedCurrentVersionId: null },
         40400,
         user
@@ -494,13 +737,28 @@ describe('文章管理HTTP契约', () => {
   it('分类被草稿或下架文章使用时不能删除', async () => {
     const draft = await prepare();
     await expectCode('category/soft-delete', { id: draft.categoryId }, 40900);
-    const published = await post<Published>('publish', {
-      id: draft.id,
-      revision: draft.revision,
-      expectedCurrentVersionId: null
-    });
+    const published = await submitAndPublish(draft, null);
     await post('status', { id: published.articleId, isOnline: false });
     await expectCode('category/soft-delete', { id: draft.categoryId }, 40900);
+  });
+
+  it('待审核版本引用的分类在审核期间不能删除', async () => {
+    const primaryCategory = await category();
+    const pendingCategory = await category();
+    const draft = await prepare('alice', primaryCategory.id);
+    const published = await submitAndPublish(draft, null);
+    const opened = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
+    const saved = await post<ArticleDraft>('draft/save', {
+      id: opened.id,
+      revision: opened.revision,
+      title: opened.title,
+      summary: opened.summary,
+      categoryId: pendingCategory.id,
+      coverUrl: opened.coverUrl,
+      bodyHtml: opened.bodyHtml
+    });
+    await submitDraft(saved, published.versionId);
+    await expectCode('category/soft-delete', { id: pendingCategory.id }, 40900);
   });
 
   it('历史分类不阻止删除，重新编辑历史版本需重新选择有效分类', async () => {
@@ -516,7 +774,7 @@ describe('文章管理HTTP契约', () => {
       coverUrl,
       bodyHtml: opened.bodyHtml
     });
-    await post('publish', { id: saved.id, revision: saved.revision, expectedCurrentVersionId: published.versionId });
+    await submitAndPublish(saved, published.versionId);
     await post('category/soft-delete', { id: draft.categoryId });
     const historic = (
       await post<{ draft: ArticleDraft }>('draft/open', {
@@ -526,7 +784,7 @@ describe('文章管理HTTP契约', () => {
     ).draft;
     expect(historic.categoryId).toBeNull();
     await expectCode(
-      'publish',
+      'review/submit',
       { id: historic.id, revision: historic.revision, expectedCurrentVersionId: historic.baseVersionId },
       40001
     );
@@ -580,11 +838,7 @@ describe('文章管理HTTP契约', () => {
     expect(saved.bodyHtml).toBe(bodyHtml);
     expect((await get<ArticleDraft>('draft/detail', { id: saved.id })).bodyHtml).toBe(bodyHtml);
 
-    const published = await post<Published>('publish', {
-      id: saved.id,
-      revision: saved.revision,
-      expectedCurrentVersionId: null
-    });
+    const published = await submitAndPublish(saved, null);
     const opened = await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId });
     expect(opened.draft.bodyHtml).toBe(bodyHtml);
   });
@@ -614,14 +868,24 @@ describe('文章管理HTTP契约', () => {
     );
   });
 
-  it('发布成功响应丢失后重试不新增版本，也不将后续下架状态改为上架', async () => {
-    const { draft, published } = await publishPrepared();
+  it('提交审核和发布重试不新增版本，发布后下架状态不被幂等重试改回上架', async () => {
+    const { published } = await publishPrepared();
     const next = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
-    await post('publish', { id: next.id, revision: next.revision, expectedCurrentVersionId: published.versionId });
+    const submitted = await submitDraft(next, published.versionId);
+    expect(await submitDraft(next, published.versionId)).toEqual(submitted);
+    await publishReview(submitted.versionId, published.versionId);
     await post('status', { id: published.articleId, isOnline: false });
-    expect(
-      await post<Published>('publish', { id: draft.id, revision: draft.revision, expectedCurrentVersionId: null })
-    ).toEqual(published);
+    const repeated = await request(app.getHttpServer())
+      .post('/api/article/review/publish')
+      .set('Authorization', `Bearer ${tokens.alice}`)
+      .send({ versionId: submitted.versionId, expectedCurrentVersionId: published.versionId })
+      .expect(200);
+    expect(repeated.body.data).toMatchObject({
+      versionId: submitted.versionId,
+      version: 2,
+      isOnline: false,
+      status: 'published'
+    });
     expect(await get<ArticleSummary>('detail', { id: published.articleId })).toMatchObject({
       version: 2,
       isOnline: false
@@ -629,12 +893,12 @@ describe('文章管理HTTP契约', () => {
     await expectCode(
       'draft/save',
       {
-        id: draft.id,
-        revision: draft.revision,
-        title: draft.title,
-        summary: '',
-        categoryId: draft.categoryId,
-        coverUrl,
+        id: next.id,
+        revision: next.revision,
+        title: next.title,
+        summary: next.summary,
+        categoryId: next.categoryId,
+        coverUrl: next.coverUrl,
         bodyHtml: '<p>晚到保存</p>'
       },
       40400
@@ -756,7 +1020,11 @@ describe('文章管理HTTP契约', () => {
 
   it('缺少发布必填项时保留草稿，不产生正式文章', async () => {
     const draft = await post<ArticleDraft>('draft/create', {});
-    await expectCode('publish', { id: draft.id, revision: draft.revision, expectedCurrentVersionId: null }, 40001);
+    await expectCode(
+      'review/submit',
+      { id: draft.id, revision: draft.revision, expectedCurrentVersionId: null },
+      40001
+    );
     expect((await get<ArticleDraft>('draft/detail', { id: draft.id })).id).toBe(draft.id);
   });
 
@@ -817,6 +1085,7 @@ describe('文章管理HTTP契约', () => {
     });
     expect(content.categoryName).not.toBe('分类已删除');
     expect(content).not.toHaveProperty('publishedFromDraftId');
+    expect(content).not.toHaveProperty('submittedFromDraftId');
   });
 
   it('只读管理员可读取下架文章的历史快照，不传版本 ID 仍读取当前正文', async () => {
@@ -831,11 +1100,7 @@ describe('文章管理HTTP契约', () => {
       coverUrl,
       bodyHtml: '<p>更新后的正文</p>'
     });
-    const current = await post<Published>('publish', {
-      id: saved.id,
-      revision: saved.revision,
-      expectedCurrentVersionId: published.versionId
-    });
+    const current = await submitAndPublish(saved, published.versionId);
     await post('status', { id: published.articleId, isOnline: false }, 'bob');
 
     const query = { id: published.articleId, versionId: published.versionId };
@@ -918,7 +1183,7 @@ describe('文章管理HTTP契约', () => {
       onlineChangedByName: 'article-bob'
     });
     const next = (await post<{ draft: ArticleDraft }>('draft/open', { articleId: published.articleId })).draft;
-    await post('publish', { id: next.id, revision: next.revision, expectedCurrentVersionId: published.versionId });
+    await submitAndPublish(next, published.versionId);
     expect(await get<ArticleSummary>('detail', { id: published.articleId })).toMatchObject({
       isOnline: true,
       version: 2,

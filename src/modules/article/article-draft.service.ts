@@ -19,7 +19,7 @@ import {
   toPublicArticleHtml,
   toPublicArticleImageUrl
 } from './utils/article-content.util.js';
-import { assertDraftRevision } from './utils/article-state.util.js';
+import { assertDraftRevision, assertNoPendingReview } from './utils/article-state.util.js';
 
 /** 创建、恢复和保存仅编辑者本人可访问的文章草稿。 */
 @Injectable()
@@ -51,7 +51,9 @@ export class ArticleDraftService {
 
   /** 查询本人草稿，无法通过主键探测他人内容。 */
   async detail(actorId: string, id: string): Promise<ArticleDraft> {
-    return this.toPublic(await this.getDraft(this.store, actorId, id));
+    const draft = await this.getDraft(this.store, actorId, id);
+    await this.assertArticleEditable(this.store, draft);
+    return this.toPublic(draft);
   }
 
   /** 点击新增时复用本人空白新草稿，无可复用草稿才持久化一份空草稿，不建立正式文章壳。 */
@@ -67,12 +69,14 @@ export class ArticleDraftService {
   async open(actorId: string, input: ArticleDraftOpenDto): Promise<{ draft: ArticleDraft }> {
     return this.transactions.run(async store => {
       const article = await store.findArticle(input.articleId, true);
-      if (!article?.currentVersionId) throw new NotFoundException('文章不存在');
+      if (!article) throw new NotFoundException('文章不存在');
+      assertNoPendingReview(await store.hasPendingVersion(article.id));
+      const existing = await store.findArticleDraft(article.id, actorId);
+      if (existing) return { draft: await this.toPublic(existing) };
+      if (!article.currentVersionId) throw new NotFoundException('文章不存在');
       const sourceId = input.sourceVersionId ?? article.currentVersionId;
       const source = await store.findVersion(article.id, sourceId);
       if (!source) throw new NotFoundException('文章版本不存在');
-      const existing = await store.findArticleDraft(article.id, actorId);
-      if (existing) return { draft: await this.toPublic(existing) };
       const content = await this.fromVersion(source);
       const draft = await store.createDraft({
         ...content,
@@ -92,7 +96,8 @@ export class ArticleDraftService {
     return this.transactions.run(async store => {
       const draft = await this.getDraft(store, actorId, input.id, true);
       assertDraftRevision(draft, input.revision);
-      if (!draft.articleId) throw new BadRequestException('新文章草稿不能选择历史版本'); // 草稿未发布，不能重置
+      await this.assertArticleEditable(store, draft);
+      if (!draft.articleId) throw new BadRequestException('新文章草稿不能选择历史版本');
       const article = await store.findArticle(draft.articleId, true);
       if (!article?.currentVersionId) throw new NotFoundException('文章不存在');
       const source = await store.findVersion(article.id, input.sourceVersionId);
@@ -115,6 +120,7 @@ export class ArticleDraftService {
     return this.transactions.run(async store => {
       const draft = await this.getDraft(store, actorId, input.id, true);
       assertDraftRevision(draft, input.revision);
+      await this.assertArticleEditable(store, draft);
       if (content.categoryId && !(await this.categories.lockForReference(content.categoryId)))
         throw new BadRequestException('分类不存在或已删除，请重新选择');
       const contentSha1 = hashArticleContent(content);
@@ -160,9 +166,13 @@ export class ArticleDraftService {
     }
   }
 
+  private async assertArticleEditable(store: ArticleStore, draft: ArticleDraftRecord): Promise<void> {
+    if (draft.articleId) assertNoPendingReview(await store.hasPendingVersion(draft.articleId));
+  }
+
   private async getDraft(store: ArticleStore, actorId: string, id: string, lock = false) {
     const draft = await store.findDraft(id, actorId, lock);
-    if (!draft) throw new NotFoundException('草稿不存在或已发布');
+    if (!draft) throw new NotFoundException('草稿不存在或已提交');
     return draft;
   }
 
@@ -179,6 +189,11 @@ export class ArticleDraftService {
 
   private async toPublic(draft: ArticleDraftRecord): Promise<ArticleDraft> {
     const category = draft.categoryId ? await this.categories.findById(draft.categoryId) : null;
+    let rejectReason: string | null = null;
+    if (draft.articleId && draft.sourceVersionId) {
+      const source = await this.store.findVersion(draft.articleId, draft.sourceVersionId);
+      if (source?.status === 'rejected') rejectReason = source.rejectReason;
+    }
     const imagePrefix = this.urls.toPublicUrl(`${ARTICLE_IMAGE_PREFIX}/`);
     return {
       id: draft.id,
@@ -193,7 +208,8 @@ export class ArticleDraftService {
       coverUrl: draft.coverUrl && toPublicArticleImageUrl(draft.coverUrl, imagePrefix),
       bodyHtml: toPublicArticleHtml(draft.bodyHtml, imagePrefix),
       createdAt: draft.createdAt,
-      updatedAt: draft.updatedAt
+      updatedAt: draft.updatedAt,
+      rejectReason
     };
   }
 }

@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import DOMPurify from 'isomorphic-dompurify';
-import type { ArticleContent, ArticleRecord, ArticleSummary } from '../types/article.types.js';
+import type { ArticleContent, ArticleSummary, PublishedArticleRecord } from '../types/article.types.js';
 import {
   ARTICLE_BODY_LIMIT,
   ARTICLE_HTML_ATTRIBUTES,
@@ -21,7 +21,8 @@ const contentClasses = new Set([
   'table'
 ]);
 const listMarkerClasses = new Set(['ck-list-marker-bold', 'ck-list-marker-italic']);
-const numericLayoutAttributes = ['width', 'height', 'colspan', 'rowspan', 'start'];
+const numericLayoutAttributes = ['width', 'height', 'colspan', 'rowspan', 'span', 'start'];
+const uriSafeAttributes = [...numericLayoutAttributes, 'type', 'scope', 'data-list-item-id'];
 
 const articleImagePathPrefix = `/${ARTICLE_IMAGE_PREFIX}/`;
 const absoluteArticleUri = /^(?:(?:https?|mailto|tel):)/i;
@@ -61,7 +62,7 @@ export function toPublicArticleImageUrl(path: string, imagePrefix: string): stri
 
 /** 组装文章摘要，将封面存储路径转换为访问地址。 */
 export function toPublicArticleSummary(
-  article: ArticleRecord,
+  article: PublishedArticleRecord,
   categoryName: string,
   imagePrefix: string
 ): ArticleSummary {
@@ -116,7 +117,7 @@ function mapArticleHtmlImages(
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: ARTICLE_HTML_TAGS,
     ALLOWED_ATTR: ARTICLE_HTML_ATTRIBUTES,
-    ...(adaptMarkup ? { ADD_URI_SAFE_ATTR: [...numericLayoutAttributes, 'type', 'scope'] } : {}),
+    ADD_URI_SAFE_ATTR: uriSafeAttributes,
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
     ALLOWED_URI_REGEXP: allowedUri,

@@ -9,18 +9,12 @@ import { ArticleQueryService } from './article-query.service.js';
 import { ArticleCategoryService } from '../article-category/article-category.service.js';
 import { ArticleCategoryQueryDto } from '../article-category/dto/article-category-query.dto.js';
 import { ArticleCategoryOptionPageResponseDto } from '../article-category/dto/article-category-response.dto.js';
-import { ArticlePublicationService } from './article-publication.service.js';
+import { ArticleStatusService } from './article-status.service.js';
 import { ArticleQueryDto, ArticleVersionQueryDto } from './dto/article-query.dto.js';
-import {
-  ArticleContentQueryDto,
-  ArticleIdDto,
-  ArticlePublishDto,
-  ArticleStatusDto
-} from './dto/article-request.dto.js';
+import { ArticleContentQueryDto, ArticleIdDto, ArticleStatusDto } from './dto/article-request.dto.js';
 import {
   ArticleContentResponseDto,
   ArticlePageResponseDto,
-  ArticlePublishResponseDto,
   ArticleSummaryResponseDto,
   ArticleVersionPageResponseDto
 } from './dto/article-response.dto.js';
@@ -32,11 +26,11 @@ import {
 @AdminOnly()
 @Controller('article')
 export class ArticleController {
-  /** 注入查询、分类选项与发布能力。 */
+  /** 注入查询、分类选项与状态能力。 */
   constructor(
     @Inject(ArticleQueryService) private readonly articles: ArticleQueryService,
     @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService,
-    @Inject(ArticlePublicationService) private readonly publications: ArticlePublicationService
+    @Inject(ArticleStatusService) private readonly statuses: ArticleStatusService
   ) {}
 
   /** 查询公共文章列表。 */
@@ -59,7 +53,7 @@ export class ArticleController {
     return this.articles.detail(query.id);
   }
 
-  /** 查询当前或指定发布版本的完整正文。 */
+  /** 查询当前或指定版本的完整正文。 */
   @Get('content')
   @RequirePermission(PermissionCode.ARTICLE_READ)
   @ApiExtraModels(ArticleContentQueryDto)
@@ -79,24 +73,14 @@ export class ArticleController {
     return this.categories.options(query);
   }
 
-  /** 查询同一篇文章的所有发布版本概要。 */
+  /** 查询同一篇文章的所有版本概要。 */
   @Get('version/list')
   @RequirePermission(PermissionCode.ARTICLE_READ)
   @ApiQuery({ type: ArticleVersionQueryDto })
-  @ApiOperation({ summary: '查询文章发布历史' })
+  @ApiOperation({ summary: '查询文章版本历史' })
   @ApiOkResponseData(ArticleVersionPageResponseDto)
   versions(@Query() query: ArticleVersionQueryDto) {
     return this.articles.versions(query);
-  }
-
-  /** 将本人草稿发布为新版本并立即上架。 */
-  @Post('publish')
-  @RequirePermission(PermissionCode.ARTICLE_PUBLISH)
-  @ApiOperation({ summary: '发布文章新版本' })
-  @ApiBody({ type: ArticlePublishDto })
-  @ApiOkResponseData(ArticlePublishResponseDto)
-  publish(@CurrentAdmin() actor: AdminJwtPayload, @Body() body: ArticlePublishDto) {
-    return this.publications.publish(actor.sub, body);
   }
 
   /** 切换上下架并记录操作人，不创建新版本。 */
@@ -106,6 +90,6 @@ export class ArticleController {
   @ApiBody({ type: ArticleStatusDto })
   @ApiOkResponseData(ArticleSummaryResponseDto)
   status(@CurrentAdmin() actor: AdminJwtPayload, @Body() body: ArticleStatusDto) {
-    return this.publications.setStatus(actor.sub, body);
+    return this.statuses.setStatus(actor.sub, body);
   }
 }

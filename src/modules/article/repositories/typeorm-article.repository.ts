@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { IsNull, Not } from 'typeorm';
 import type {
   ObjectLiteral,
   QueryDeepPartialEntity,
@@ -23,10 +24,14 @@ import type {
   ArticleDraftUpdateInput,
   ArticleQuery,
   ArticleRecord,
+  ArticleReviewQuery,
+  ArticleReviewVersionSummaryRecord,
   ArticleUpdateInput,
   ArticleVersionCreateInput,
   ArticleVersionRecord,
-  ArticleVersionSummary
+  ArticleVersionSummary,
+  ArticleVersionUpdateInput,
+  PublicArticleCardRecord
 } from '../types/article.types.js';
 import type { ArticleStore } from './article-repository.port.js';
 
@@ -36,9 +41,29 @@ const versionSummaryColumns = [
   'version.version',
   'version.title',
   'version.sourceVersionId',
+  'version.status',
+  'version.submittedBy',
+  'version.submittedByName',
+  'version.submittedAt',
   'version.publishedBy',
   'version.publishedByName',
-  'version.publishedAt'
+  'version.publishedAt',
+  'version.rejectedBy',
+  'version.rejectedByName',
+  'version.rejectedAt',
+  'version.rejectReason'
+];
+const reviewSummaryColumns = [
+  'version.id',
+  'version.articleId',
+  'version.version',
+  'version.title',
+  'version.categoryId',
+  'version.coverUrl',
+  'version.status',
+  'version.submittedBy',
+  'version.submittedByName',
+  'version.submittedAt'
 ];
 const draftSummaryColumns = [
   'draft.id',
@@ -112,16 +137,56 @@ function toVersionSummary({
   version,
   title,
   sourceVersionId,
+  status,
+  submittedBy,
+  submittedByName,
+  submittedAt,
   publishedBy,
   publishedByName,
-  publishedAt
+  publishedAt,
+  rejectedBy,
+  rejectedByName,
+  rejectedAt,
+  rejectReason
 }: ArticleVersionEntity): ArticleVersionSummary {
-  return { id, articleId, version, title, sourceVersionId, publishedBy, publishedByName, publishedAt };
+  return {
+    id,
+    articleId,
+    version,
+    title,
+    sourceVersionId,
+    status,
+    submittedBy,
+    submittedByName,
+    submittedAt,
+    publishedBy,
+    publishedByName,
+    publishedAt,
+    rejectedBy,
+    rejectedByName,
+    rejectedAt,
+    rejectReason
+  };
 }
 
 function toVersionRecord(entity: ArticleVersionEntity): ArticleVersionRecord {
-  const { summary, categoryId, categoryName, coverUrl, bodyHtml, publishedFromDraftId } = entity;
-  return { ...toVersionSummary(entity), summary, categoryId, categoryName, coverUrl, bodyHtml, publishedFromDraftId };
+  const { summary, categoryId, coverUrl, bodyHtml, baseVersionId, submittedFromDraftId } = entity;
+  return { ...toVersionSummary(entity), summary, categoryId, coverUrl, bodyHtml, baseVersionId, submittedFromDraftId };
+}
+
+function toReviewSummary({
+  id,
+  articleId,
+  version,
+  title,
+  categoryId,
+  coverUrl,
+  status,
+  submittedBy,
+  submittedByName,
+  submittedAt
+}: ArticleVersionEntity): ArticleReviewVersionSummaryRecord {
+  return { id, articleId, version, title, categoryId, coverUrl, status, submittedBy, submittedByName, submittedAt };
 }
 
 function toDraftMetadata({
@@ -200,6 +265,25 @@ export class TypeOrmArticleRepository implements ArticleStore {
     return createPageResult(items.map(toArticleRecord), total, query);
   }
 
+  /** 分页读取公开文章卡片所需的最小字段。 */
+  async listPublicArticles(query: PageQueryDto): Promise<PageResult<PublicArticleCardRecord>> {
+    const [items, total] = await this.articles
+      .createQueryBuilder('article')
+      .select(['article.id', 'article.title', 'article.coverUrl'])
+      .where('article.currentVersionId IS NOT NULL')
+      .andWhere('article.isOnline = :isOnline', { isOnline: true })
+      .orderBy('article.publishedAt', 'DESC')
+      .addOrderBy('article.id', 'DESC')
+      .skip(query.skip)
+      .take(query.pageSize)
+      .getManyAndCount();
+    return createPageResult(
+      items.map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
+      total,
+      query
+    );
+  }
+
   /** 按发布序号倒序分页读取版本概要，不读取正文及其他内容字段。 */
   async listVersions(articleId: string, query: PageQueryDto): Promise<PageResult<ArticleVersionSummary>> {
     const [items, total] = await this.versions
@@ -211,6 +295,26 @@ export class TypeOrmArticleRepository implements ArticleStore {
       .take(query.pageSize)
       .getManyAndCount();
     return createPageResult(items.map(toVersionSummary), total, query);
+  }
+
+  /** 分页读取全部待审核版本概要。 */
+  async listReviewVersions(query: ArticleReviewQuery): Promise<PageResult<ArticleReviewVersionSummaryRecord>> {
+    const builder = this.versions
+      .createQueryBuilder('version')
+      .select(reviewSummaryColumns)
+      .where('version.status = :status', { status: 'pending' });
+    filterContains(builder, 'version.title', 'title', query.title);
+    filterContains(builder, 'version.submittedByName', 'submittedByName', query.submittedByName);
+    filterDateRange(builder, 'version.submittedAt', query.submittedFrom, query.submittedTo);
+    if (query.categoryId !== undefined)
+      builder.andWhere('version.categoryId = :categoryId', { categoryId: query.categoryId });
+    const [items, total] = await builder
+      .orderBy('version.submittedAt', 'DESC')
+      .addOrderBy('version.id', 'DESC')
+      .skip(query.skip)
+      .take(query.pageSize)
+      .getManyAndCount();
+    return createPageResult(items.map(toReviewSummary), total, query);
   }
 
   /** 分页读取本人草稿元数据，不读取内容或分类名称。 */
@@ -232,9 +336,13 @@ export class TypeOrmArticleRepository implements ArticleStore {
     return createPageResult(items.map(toDraftMetadata), total, query);
   }
 
-  /** 普通读取当前文章和草稿的引用，不锁引用记录、不检查历史版本。 */
+  /** 正式文章、草稿和待审核版本对分类的引用。 */
   async hasCategoryReferences(id: string): Promise<boolean> {
-    return (await this.articles.existsBy({ categoryId: id })) || (await this.drafts.existsBy({ categoryId: id }));
+    return (
+      (await this.articles.existsBy({ categoryId: id, currentVersionId: Not(IsNull()) })) ||
+      (await this.drafts.existsBy({ categoryId: id })) ||
+      (await this.versions.existsBy({ categoryId: id, status: 'pending' }))
+    );
   }
 
   /** 按主键读取文章，可锁定该文章行。 */
@@ -246,13 +354,24 @@ export class TypeOrmArticleRepository implements ArticleStore {
     return article ? toArticleRecord(article) : null;
   }
 
-  /** 新增文章当前状态，首次发布时允许暂未关联版本。 */
+  /** 批量读取文章当前记录。 */
+  async findArticlesByIds(ids: readonly string[]): Promise<ArticleRecord[]> {
+    const uniqueIds = [...new Set(ids)];
+    if (!uniqueIds.length) return [];
+    const items = await this.articles
+      .createQueryBuilder('article')
+      .where('article.id IN (:...ids)', { ids: uniqueIds })
+      .getMany();
+    return items.map(toArticleRecord);
+  }
+
+  /** 新增文章当前状态，首次提交审核时允许暂未关联版本。 */
   async createArticle(input: ArticleCreateInput): Promise<ArticleRecord> {
     const id = await insertRow(this.articles, input);
     return toArticleRecord(await this.articles.findOneByOrFail({ id }));
   }
 
-  /** 更新指定文章的当前发布字段。 */
+  /** 更新指定文章的当前投影和上下架状态。 */
   async updateArticle(id: string, input: ArticleUpdateInput): Promise<void> {
     if (Object.values(input).some(value => value !== undefined)) await this.articles.update(id, input);
   }
@@ -263,23 +382,57 @@ export class TypeOrmArticleRepository implements ArticleStore {
     return affected === 1;
   }
 
-  /** 按文章及版本 ID 查询完整的发布快照。 */
+  /** 按文章及版本 ID 查询版本快照。 */
   async findVersion(articleId: string, versionId: string): Promise<ArticleVersionRecord | null> {
     const version = await this.versions.findOneBy({ articleId, id: versionId });
     return version ? toVersionRecord(version) : null;
   }
 
-  /** 普通读取由该编辑者从指定草稿发布的版本。 */
-  async findVersionByDraft(draftId: string, ownerId: string): Promise<ArticleVersionRecord | null> {
-    const version = await this.versions.findOneBy({ publishedFromDraftId: draftId, publishedBy: ownerId });
+  /** 按版本主键读取版本快照，可锁定该行。 */
+  async findVersionById(id: string, lock = false): Promise<ArticleVersionRecord | null> {
+    const version = await selectRow(
+      this.versions.createQueryBuilder('version').where('version.id = :id', { id }),
+      lock
+    );
     return version ? toVersionRecord(version) : null;
   }
 
-  /** 插入完整的发布快照，不覆盖历史版本。 */
+  /** 普通读取由该编辑者从指定草稿提交的版本。 */
+  async findVersionByDraft(draftId: string, ownerId: string): Promise<ArticleVersionRecord | null> {
+    const version = await this.versions.findOneBy({ submittedFromDraftId: draftId, submittedBy: ownerId });
+    return version ? toVersionRecord(version) : null;
+  }
+
+  /** 判断文章是否存在待审核版本。 */
+  hasPendingVersion(articleId: string): Promise<boolean> {
+    return this.versions.existsBy({ articleId, status: 'pending' });
+  }
+
+  /** 读取文章下一个可用版本号。 */
+  async findNextVersionNumber(articleId: string): Promise<number> {
+    const result = await this.versions
+      .createQueryBuilder('version')
+      .select('MAX(version.version)', 'maxVersion')
+      .where('version.articleId = :articleId', { articleId })
+      .getRawOne<{ maxVersion: string | number | null }>();
+    return Number(result?.maxVersion ?? 0) + 1;
+  }
+
+  /** 插入完整版本快照，不覆盖历史版本。 */
   async createVersion(input: ArticleVersionCreateInput): Promise<ArticleVersionRecord> {
     try {
       const id = await insertRow(this.versions, input);
-      return { ...input, id, publishedAt: new Date(input.publishedAt) };
+      return { ...input, id };
+    } catch (error) {
+      rethrowDuplicate(error, '文章版本');
+    }
+  }
+
+  /** 更新版本审核状态和审核结果。 */
+  async updateVersion(id: string, input: ArticleVersionUpdateInput): Promise<void> {
+    if (!Object.values(input).some(value => value !== undefined)) return;
+    try {
+      await this.versions.update(id, input);
     } catch (error) {
       rethrowDuplicate(error, '文章版本');
     }

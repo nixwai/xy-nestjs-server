@@ -13,10 +13,14 @@ import type {
   ArticleDraftUpdateInput,
   ArticleQuery,
   ArticleRecord,
+  ArticleReviewQuery,
+  ArticleReviewVersionSummaryRecord,
   ArticleUpdateInput,
   ArticleVersionCreateInput,
   ArticleVersionRecord,
-  ArticleVersionSummary
+  ArticleVersionSummary,
+  ArticleVersionUpdateInput,
+  PublicArticleCardRecord
 } from '../types/article.types.js';
 import type { ArticleStore, ArticleTransactionRunner } from './article-repository.port.js';
 
@@ -31,24 +35,74 @@ const ARTICLE_STATE = Symbol('ARTICLE_STATE');
 function includesText(value: string, search?: string): boolean {
   return !search || value.toLowerCase().includes(search.toLowerCase());
 }
-function inDateRange(date: Date, from?: string, to?: string): boolean {
+
+function inDateRange(date: Date | null, from?: string, to?: string): boolean {
+  if (!from && !to) return true;
+  if (!date) return false;
   return (!from || date >= new Date(from)) && (!to || date <= new Date(to));
 }
+
 function page<T>(rows: T[], query: PageQueryDto): PageResult<T> {
   return createPageResult(structuredClone(rows.slice(query.skip, query.skip + query.pageSize)), rows.length, query);
 }
+
 function toVersionSummary({
   id,
   articleId,
   version,
   title,
   sourceVersionId,
+  status,
+  submittedBy,
+  submittedByName,
+  submittedAt,
   publishedBy,
   publishedByName,
-  publishedAt
+  publishedAt,
+  rejectedBy,
+  rejectedByName,
+  rejectedAt,
+  rejectReason
 }: ArticleVersionRecord): ArticleVersionSummary {
-  return { id, articleId, version, title, sourceVersionId, publishedBy, publishedByName, publishedAt };
+  return {
+    id,
+    articleId,
+    version,
+    title,
+    sourceVersionId,
+    status,
+    submittedBy,
+    submittedByName,
+    submittedAt,
+    publishedBy,
+    publishedByName,
+    publishedAt,
+    rejectedBy,
+    rejectedByName,
+    rejectedAt,
+    rejectReason
+  };
 }
+
+function toReviewSummary({
+  id,
+  articleId,
+  version,
+  title,
+  categoryId,
+  coverUrl,
+  status,
+  submittedBy,
+  submittedByName,
+  submittedAt
+}: ArticleVersionRecord): ArticleReviewVersionSummaryRecord {
+  return { id, articleId, version, title, categoryId, coverUrl, status, submittedBy, submittedByName, submittedAt };
+}
+
+function toPublicCard({ id, title, coverUrl }: ArticleRecord): PublicArticleCardRecord {
+  return { id, title, coverUrl };
+}
+
 type DraftBlankState = Pick<
   ArticleDraftRecord,
   'articleId' | 'title' | 'summary' | 'bodyHtml' | 'categoryId' | 'coverUrl'
@@ -65,6 +119,7 @@ function isBlankNewDraft(draft: DraftBlankState): boolean {
     draft.coverUrl === null
   );
 }
+
 function toDraftMetadata({
   id,
   articleId,
@@ -104,16 +159,50 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
     const matches = [...this.state.articles.values()].filter(item => this.matchesArticle(item, query));
     return page(
       matches.sort(
-        (left, right) => right.publishedAt.getTime() - left.publishedAt.getTime() || Number(right.id) - Number(left.id)
+        (left, right) =>
+          (right.publishedAt?.getTime() ?? 0) - (left.publishedAt?.getTime() ?? 0) || Number(right.id) - Number(left.id)
       ),
       query
     );
   }
 
-  /** 按发布序号倒序分页读取历史版本概要。 */
+  /** 分页读取公开文章卡片所需的最小字段。 */
+  async listPublicArticles(query: PageQueryDto): Promise<PageResult<PublicArticleCardRecord>> {
+    const matches = [...this.state.articles.values()]
+      .filter(item => item.currentVersionId !== null && item.isOnline)
+      .sort(
+        (left, right) =>
+          (right.publishedAt?.getTime() ?? 0) - (left.publishedAt?.getTime() ?? 0) || Number(right.id) - Number(left.id)
+      )
+      .map(toPublicCard);
+    return page(matches, query);
+  }
+
+  /** 按提交序号倒序分页读取版本概要。 */
   async listVersions(articleId: string, query: PageQueryDto): Promise<PageResult<ArticleVersionSummary>> {
     const matches = [...this.state.versions.values()].filter(item => item.articleId === articleId);
     return page(matches.sort((left, right) => right.version - left.version).map(toVersionSummary), query);
+  }
+
+  /** 分页读取全部待审核版本概要。 */
+  async listReviewVersions(query: ArticleReviewQuery): Promise<PageResult<ArticleReviewVersionSummaryRecord>> {
+    const matches = [...this.state.versions.values()].filter(
+      item =>
+        item.status === 'pending' &&
+        includesText(item.title, query.title) &&
+        includesText(item.submittedByName, query.submittedByName) &&
+        (query.categoryId === undefined || item.categoryId === query.categoryId) &&
+        inDateRange(item.submittedAt, query.submittedFrom, query.submittedTo)
+    );
+    return page(
+      matches
+        .sort(
+          (left, right) =>
+            right.submittedAt.getTime() - left.submittedAt.getTime() || Number(right.id) - Number(left.id)
+        )
+        .map(toReviewSummary),
+      query
+    );
   }
 
   /** 分页读取本人草稿元数据，不读取正文或分类名称。 */
@@ -134,11 +223,12 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
     );
   }
 
-  /** 检查当前文章和草稿的分类引用，不检查发布历史。 */
+  /** 正式文章、草稿和待审核版本的分类引用。 */
   async hasCategoryReferences(id: string): Promise<boolean> {
     return (
-      [...this.state.articles.values()].some(item => item.categoryId === id) ||
-      [...this.state.drafts.values()].some(item => item.categoryId === id)
+      [...this.state.articles.values()].some(item => item.categoryId === id && item.currentVersionId !== null) ||
+      [...this.state.drafts.values()].some(item => item.categoryId === id) ||
+      [...this.state.versions.values()].some(item => item.categoryId === id && item.status === 'pending')
     );
   }
 
@@ -147,7 +237,15 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
     return structuredClone(this.state.articles.get(id) ?? null);
   }
 
-  /** 新增文章当前状态，允许首次发布时暂未关联版本。 */
+  /** 批量读取文章当前记录。 */
+  async findArticlesByIds(ids: readonly string[]): Promise<ArticleRecord[]> {
+    return [...new Set(ids)].flatMap(id => {
+      const article = this.state.articles.get(id);
+      return article ? [structuredClone(article)] : [];
+    });
+  }
+
+  /** 新增文章当前状态，允许首次提交审核时暂未关联版本。 */
   createArticle(input: ArticleCreateInput): Promise<ArticleRecord> {
     return this.context.run(async () => {
       const article = { ...structuredClone(input), id: this.nextId('articles'), createdAt: new Date(), readCount: 0 };
@@ -156,7 +254,7 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
     });
   }
 
-  /** 更新已有文章的发布字段，保留未指定值和显式下线状态。 */
+  /** 更新已有文章的当前投影和上下架状态，保留未指定值和显式 null。 */
   updateArticle(id: string, input: ArticleUpdateInput): Promise<void> {
     return this.context.run(async () => {
       const article = this.state.articles.get(id);
@@ -176,32 +274,70 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
     });
   }
 
-  /** 查询属于指定文章的完整发布快照。 */
+  /** 查询属于指定文章的版本快照。 */
   async findVersion(articleId: string, versionId: string): Promise<ArticleVersionRecord | null> {
     const version = this.state.versions.get(versionId);
     return version?.articleId === articleId ? structuredClone(version) : null;
   }
 
-  /** 查询发布人从指定草稿产生的历史版本。 */
+  /** 按版本主键读取版本快照。 */
+  async findVersionById(id: string, _lock = false): Promise<ArticleVersionRecord | null> {
+    const version = this.state.versions.get(id);
+    return version ? structuredClone(version) : null;
+  }
+
+  /** 查询提交人从指定草稿产生的历史版本。 */
   async findVersionByDraft(draftId: string, ownerId: string): Promise<ArticleVersionRecord | null> {
     const version = [...this.state.versions.values()].find(
-      item => item.publishedFromDraftId === draftId && item.publishedBy === ownerId
+      item => item.submittedFromDraftId === draftId && item.submittedBy === ownerId
     );
     return structuredClone(version ?? null);
   }
 
-  /** 新增发布快照，同一草稿和文章内版本号均不得重复。 */
+  /** 判断文章是否存在待审核版本。 */
+  async hasPendingVersion(articleId: string): Promise<boolean> {
+    return [...this.state.versions.values()].some(item => item.articleId === articleId && item.status === 'pending');
+  }
+
+  /** 读取文章下一个可用版本号。 */
+  async findNextVersionNumber(articleId: string): Promise<number> {
+    const max = [...this.state.versions.values()]
+      .filter(item => item.articleId === articleId)
+      .reduce((value, item) => Math.max(value, item.version), 0);
+    return max + 1;
+  }
+
+  /** 新增版本快照，同一草稿、文章版本和待审核状态均不得重复。 */
   createVersion(input: ArticleVersionCreateInput): Promise<ArticleVersionRecord> {
     return this.context.run(async () => {
       const exists = [...this.state.versions.values()].some(
         item =>
-          item.publishedFromDraftId === input.publishedFromDraftId ||
-          (item.articleId === input.articleId && item.version === input.version)
+          item.submittedFromDraftId === input.submittedFromDraftId ||
+          (item.articleId === input.articleId && item.version === input.version) ||
+          (item.articleId === input.articleId && item.status === 'pending' && input.status === 'pending')
       );
       if (exists) throw new DomainConflictError('文章版本');
       const version = { ...structuredClone(input), id: this.nextId('versions') };
       this.state.versions.set(version.id, version);
       return structuredClone(version);
+    });
+  }
+
+  /** 更新版本审核状态和审核结果。 */
+  updateVersion(id: string, input: ArticleVersionUpdateInput): Promise<void> {
+    return this.context.run(async () => {
+      const current = this.state.versions.get(id);
+      if (!current) return;
+      const changes = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+      const updated = { ...current, ...structuredClone(changes) };
+      if (
+        updated.status === 'pending' &&
+        [...this.state.versions.values()].some(
+          item => item.id !== id && item.articleId === updated.articleId && item.status === 'pending'
+        )
+      )
+        throw new DomainConflictError('文章版本');
+      this.state.versions.set(id, updated);
     });
   }
 
@@ -256,12 +392,15 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
   private nextId(table: keyof ArticleState['sequences']): string {
     return String(++this.state.sequences[table]);
   }
+
   private linkedDraft(articleId: string, ownerId: string): ArticleDraftRecord | undefined {
     return [...this.state.drafts.values()].find(item => item.articleId === articleId && item.ownerId === ownerId);
   }
+
   private blankNewDraft(ownerId: string): ArticleDraftRecord | undefined {
     return [...this.state.drafts.values()].find(item => item.ownerId === ownerId && isBlankNewDraft(item));
   }
+
   private matchesArticle(article: ArticleRecord, query: ArticleQuery): boolean {
     return (
       article.currentVersionId !== null &&
@@ -269,7 +408,7 @@ export class InMemoryArticleRepository implements ArticleStore, ArticleTransacti
       (query.isOnline === undefined || article.isOnline === query.isOnline) &&
       includesText(article.title, query.title) &&
       includesText(article.createdByName, query.createdByName) &&
-      includesText(article.publishedByName, query.publishedByName) &&
+      includesText(article.publishedByName ?? '', query.publishedByName) &&
       inDateRange(article.publishedAt, query.publishedFrom, query.publishedTo)
     );
   }

@@ -141,7 +141,7 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
       {
         code: PermissionCode.ARTICLE_CATEGORY_DELETE,
         name: '删除文章分类',
-        description: '删除没有当前文章或草稿引用的分类',
+        description: '删除没有当前文章、草稿或待审核版本引用的分类',
         isAssignable: true,
         isProtected: false
       }
@@ -154,21 +154,21 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
       {
         code: PermissionCode.ARTICLE_READ,
         name: '查看文章',
-        description: '查询公共文章和版本以及本人的草稿',
+        description: '查询文章、历史版本、待审核列表及审核预览',
         isAssignable: true,
         isProtected: false
       },
       {
         code: PermissionCode.ARTICLE_EDIT,
         name: '编辑文章',
-        description: '编辑公共文章、维护本人草稿并上传文章图片',
+        description: '编辑公共文章、维护本人草稿、提交审核并上传文章图片',
         isAssignable: true,
         isProtected: false
       },
       {
         code: PermissionCode.ARTICLE_PUBLISH,
-        name: '发布文章',
-        description: '将本人草稿发布为新的文章版本',
+        name: '审核发布文章',
+        description: '审核发布或驳回待审核文章版本',
         isAssignable: true,
         isProtected: false
       },

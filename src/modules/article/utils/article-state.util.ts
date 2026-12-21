@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { HttpCode } from '#/common/enums/index.js';
-import type { ArticleDraftRecord } from '../types/article.types.js';
+import type { ArticleDraftRecord, ArticleRecord, PublishedArticleRecord } from '../types/article.types.js';
 
 /** 阻止旧编辑页覆盖草稿的新修订。 */
 export function assertDraftRevision(draft: ArticleDraftRecord, revision: number): void {
@@ -11,11 +11,35 @@ export function assertDraftRevision(draft: ArticleDraftRecord, revision: number)
     });
 }
 
-/** 只允许在操作者已确认的线上版本之上发布。 */
+/** 阻止基于旧文章版本提交或发布。 */
 export function assertArticleVersion(current: string | null, expected: string | null): void {
   if (current !== expected)
     throw new ConflictException({
       code: HttpCode.ARTICLE_VERSION_CONFLICT,
-      message: '文章当前版本已更新，请确认最新版本后再发布'
+      message: '文章当前版本已更新，请重新加载后再操作'
     });
+}
+
+/** 阻止文章在已有待审核版本时继续编辑或提交。 */
+export function assertNoPendingReview(pending: boolean): void {
+  if (pending)
+    throw new ConflictException({
+      code: HttpCode.ARTICLE_REVIEW_PENDING,
+      message: '文章已有待审核版本，请先完成审核'
+    });
+}
+
+/** 确认文章具备正式发布状态，供公开摘要映射使用。 */
+export function requirePublishedArticle(article: ArticleRecord): PublishedArticleRecord {
+  if (
+    !article.currentVersionId ||
+    article.publishedBy === null ||
+    article.publishedByName === null ||
+    article.publishedAt === null ||
+    article.onlineChangedBy === null ||
+    article.onlineChangedByName === null ||
+    article.onlineChangedAt === null
+  )
+    throw new Error('文章发布状态不完整');
+  return article as PublishedArticleRecord;
 }
