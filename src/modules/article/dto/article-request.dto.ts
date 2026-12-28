@@ -45,7 +45,7 @@ export class ArticleDraftOpenDto {
   @IsString({ message: '文章 ID 必须为字符串' })
   @Matches(idPattern, { message: '文章 ID 必须为正整数字符串' })
   articleId!: string;
-  /** 同篇文章的有效版本主键；新草稿以此为来源，未传时使用文章当前版本。 */
+  /** 同篇文章中存在的版本主键；新草稿以此为来源，未传或为 null 时使用文章当前版本。 */
   @ApiPropertyOptional({ type: String, nullable: true, pattern: idPattern })
   @IsOptional()
   @IsString({ message: '版本 ID 必须为字符串' })

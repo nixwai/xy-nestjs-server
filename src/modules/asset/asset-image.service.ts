@@ -86,7 +86,7 @@ export class AssetImageService {
   }
 
   /**
-   * 按选中范围搜索图片原始文件名，范围优先级为文件夹、账号、查看范围。
+   * 按选中范围搜索当前图片文件名，范围优先级为文件夹、账号、查看范围。
    *
    * @param actorId - 当前操作者管理员 ID。
    * @param query - 关键词、搜索范围与分页参数。
@@ -110,7 +110,7 @@ export class AssetImageService {
     });
   }
 
-  /** 重命名图片，扩展名沿用原文件名且同一文件夹内不可重名。 */
+  /** 重命名图片，扩展名沿用当前文件名且同一文件夹内不可重名。 */
   async update(actorId: string, id: string, originalName: string): Promise<AssetImageRecord> {
     const image = await this.requireImage(id);
     await this.assertFolderReadAccess(actorId, image.ownerId);

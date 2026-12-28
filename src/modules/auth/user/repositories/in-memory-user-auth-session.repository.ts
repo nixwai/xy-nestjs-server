@@ -68,7 +68,7 @@ export class InMemoryUserAuthSessionRepository implements UserAuthSessionReposit
     }
   }
 
-  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的用户会话族，并返回删除的会话数。 */
+  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的用户会话族，最多处理 limit 个会话族，返回删除的会话数。 */
   async deleteExpiredFamilies(now: Date, cutoff: Date, limit: number): Promise<number> {
     if (limit <= 0) {
       return 0;

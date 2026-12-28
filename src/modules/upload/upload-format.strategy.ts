@@ -10,7 +10,7 @@ export interface ImageFormatStrategy {
   readonly extension: ImageFileExtension;
   /** 输出 MIME 类型。 */
   readonly mimeType: `image/${OutputImageFormat}`;
-  /** 将 Sharp 管线转换为目标编码并应用压缩质量。 */
+  /** 将 Sharp 管线转换为目标编码；JPEG、PNG、WebP 输出应用压缩质量。 */
   readonly apply: (pipeline: Sharp, quality: number) => Sharp;
 }
 

@@ -81,7 +81,7 @@ export class UniWechatLoginProvider implements WechatLoginProvider {
   }
 }
 
-/** 校验微信登录换票响应是否包含所需身份字段。 */
+/** 校验微信登录换票响应中可选身份字段和错误码的字段类型。 */
 function isWechatSessionResponse(value: unknown): value is {
   openid?: string;
   unionid?: string;

@@ -19,6 +19,6 @@ export interface UserAuthSessionRepository {
   revokeByTokenHash(tokenHash: string, now: Date): Promise<boolean>;
   /** 撤销同一会话族中尚未撤销的全部用户会话。 */
   revokeBySessionFamilyId(sessionFamilyId: string, now: Date): Promise<void>;
-  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的用户会话族，并返回删除的会话数。 */
+  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的用户会话族，最多处理 limit 个会话族，返回删除的会话数。 */
   deleteExpiredFamilies(now: Date, cutoff: Date, limit: number): Promise<number>;
 }

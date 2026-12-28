@@ -30,7 +30,7 @@ export class AssetImageEntity {
   @Column({ name: 'creator_admin_id', type: 'bigint', unsigned: true })
   creatorId!: string;
 
-  /** 用户上传时使用的原始文件名。 */
+  /** 当前图片文件名，可由重命名接口更新。 */
   @Column({ name: 'original_name', type: 'varchar', length: 255 })
   originalName!: string;
 

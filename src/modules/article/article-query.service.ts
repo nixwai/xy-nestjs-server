@@ -11,7 +11,7 @@ import type { ArticlePublishedContent } from './types/article.types.js';
 import { toPublicArticleHtml, toPublicArticleImageUrl, toPublicArticleSummary } from './utils/article-content.util.js';
 import { requirePublishedArticle } from './utils/article-state.util.js';
 
-/** 查询文章列表、当前内容、历史版本和编辑分类选项。 */
+/** 查询文章列表、当前内容和历史版本。 */
 @Injectable()
 export class ArticleQueryService {
   constructor(

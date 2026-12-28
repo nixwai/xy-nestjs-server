@@ -14,7 +14,7 @@ export const ASSET_IMAGE_REPOSITORY = Symbol('ASSET_IMAGE_REPOSITORY');
 export interface AssetImageRepository {
   /** 按直属文件夹分页查询有效图片。 */
   list(query: PageQueryDto & { folderId: string }): Promise<PageResult<AssetImageRecord>>;
-  /** 在指定文件夹集合内按图片原始文件名分页搜索。 */
+  /** 在指定文件夹集合内按当前图片文件名分页搜索。 */
   search(query: AssetImageFolderSearchQuery): Promise<PageResult<AssetImageRecord>>;
   /** 按主键查询有效图片。 */
   findById(id: string): Promise<AssetImageRecord | null>;
