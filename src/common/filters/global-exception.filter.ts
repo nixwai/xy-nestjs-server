@@ -5,9 +5,9 @@ import { HttpCode } from '../enums/index.js';
 import { DomainConflictError, DomainNotFoundError, PublicBusinessException } from '../errors/index.js';
 import { getMysqlDuplicateKey } from '../utils/index.js';
 import type { ApiErrorResponse } from '../types/index.js';
-/** 定义 ErrorResponseBody 数据结构。 */
+/** 异常响应体中的可读取字段。 */
 type ErrorResponseBody = Record<string, unknown>;
-/** 定义客户端 HTTP 状态对应的业务码与默认中文文案。 */
+/** HTTP 状态对应的业务码与默认中文文案。 */
 interface HttpStatusMeta {
   /** 对外业务错误码。 */
   readonly code: HttpCode;
@@ -42,13 +42,13 @@ const DUPLICATE_KEY_LABELS: Readonly<Record<string, string>> = Object.freeze({
   rolePermission: '角色权限关系',
   uniqueKey: '唯一字段'
 });
-/** 将异常转换为项目统一的 API 错误响应。 */
+/** 捕获请求异常并转换为统一 API 错误响应。 */
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter<unknown> {
   /** 记录未预期的服务端异常。 */
   private readonly logger = new Logger(GlobalExceptionFilter.name);
   /**
-   * 捕获请求处理期间的异常，并按项目约定返回统一错误结构。
+   * 捕获请求处理期间的异常并输出统一错误响应。
    *
    * @param exception - 请求处理期间抛出的异常。
    * @param host - 当前请求的 Nest 执行上下文。
@@ -120,7 +120,7 @@ export class GlobalExceptionFilter implements ExceptionFilter<unknown> {
     return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 
-  /** 获取异常中允许用于客户端响应的内容。 */
+  /** 读取 HTTP 异常响应体或领域错误消息。 */
   private getExceptionBody(exception: unknown): unknown {
     if (exception instanceof HttpException) {
       return exception.getResponse();
@@ -136,7 +136,7 @@ export class GlobalExceptionFilter implements ExceptionFilter<unknown> {
     return HTTP_STATUS_META[status] ?? UNKNOWN_CLIENT_STATUS_META;
   }
 
-  /** 从异常响应体中提取并安全转换客户端可见消息。 */
+  /** 提取异常响应体消息并转换为客户端可见中文文案。 */
   private getClientMessage(body: unknown, meta: HttpStatusMeta): string {
     const messages = this.extractMessages(body);
     if (!messages.length) {
@@ -182,7 +182,7 @@ export class GlobalExceptionFilter implements ExceptionFilter<unknown> {
     return meta.code;
   }
 
-  /** 返回不包含异常消息和堆栈的日志标识，避免记录敏感内容。 */
+  /** 返回异常类型名称，不包含消息和堆栈。 */
   private getExceptionName(exception: unknown): string {
     if (exception instanceof Error) {
       return exception.name;

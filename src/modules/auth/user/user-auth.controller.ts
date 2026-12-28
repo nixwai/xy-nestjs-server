@@ -11,7 +11,6 @@ import { DevelopmentLoginRequestDto, UserAuthTokenResponseDto, WechatLoginReques
 @ApiCommonResponses()
 @Controller('auth')
 export class UserAuthController {
-  /** 创建当前实例。 */
   constructor(@Inject(UserAuthService) private readonly userAuthService: UserAuthService) {}
 
   /** 使用 uni.login 返回的微信 code 登录用户。 */

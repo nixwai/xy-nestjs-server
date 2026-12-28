@@ -6,12 +6,12 @@ export class InMemoryAuthSessionRepository implements AuthSessionRepository {
   private readonly sessions = new Map<string, AdminSessionRecord>();
   /** 下一个可分配的内存记录标识。 */
   private nextId = 1;
-  /** findByTokenHash。 */
+  /** 按刷新令牌摘要查询会话。 */
   async findByTokenHash(tokenHash: string): Promise<AdminSessionRecord | null> {
     return [...this.sessions.values()].find(item => item.tokenHash === tokenHash) ?? null;
   }
 
-  /** 创建记录 */
+  /** 创建未撤销的刷新令牌会话。 */
   async create(input: AuthSessionInput): Promise<AdminSessionRecord> {
     const item: AdminSessionRecord = {
       id: String(this.nextId++),
@@ -25,7 +25,7 @@ export class InMemoryAuthSessionRepository implements AuthSessionRepository {
     return item;
   }
 
-  /** rotate。 */
+  /** 轮换未撤销且未过期的会话；成功时创建替代会话并撤销原会话。 */
   async rotate(sessionId: string, replacement: AuthSessionInput, now: Date): Promise<SessionRotationResult> {
     const current = this.sessions.get(sessionId);
     if (!current) {
@@ -52,7 +52,7 @@ export class InMemoryAuthSessionRepository implements AuthSessionRepository {
     return { status: 'rotated', session: next };
   }
 
-  /** revokeByTokenHash。 */
+  /** 按刷新令牌摘要撤销会话，返回是否找到会话。 */
   async revokeByTokenHash(tokenHash: string, now: Date): Promise<boolean> {
     const item = await this.findByTokenHash(tokenHash);
     if (!item) {
@@ -65,7 +65,7 @@ export class InMemoryAuthSessionRepository implements AuthSessionRepository {
     return true;
   }
 
-  /** 按会话族撤销所有刷新会话。 */
+  /** 撤销同一会话族中尚未撤销的全部会话。 */
   async revokeBySessionFamilyId(sessionFamilyId: string, now: Date): Promise<void> {
     for (const item of this.sessions.values()) {
       if (item.sessionFamilyId === sessionFamilyId && !item.revokedAt) {
@@ -74,7 +74,7 @@ export class InMemoryAuthSessionRepository implements AuthSessionRepository {
     }
   }
 
-  /** 删除已失效且超过保留期的会话族。 */
+  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的会话族，并返回删除的会话数。 */
   async deleteExpiredFamilies(now: Date, cutoff: Date, limit: number): Promise<number> {
     if (limit <= 0) {
       return 0;

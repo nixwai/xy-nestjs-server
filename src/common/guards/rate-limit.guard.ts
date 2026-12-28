@@ -19,7 +19,6 @@ export class RateLimitGuard implements CanActivate {
   private lastCleanupAt = 0;
   /** 清理过期记录的最短间隔。 */
   private readonly cleanupIntervalMs = 60_000;
-  /** 创建当前实例。 */
   constructor(
     /** 读取限流窗口和请求上限配置。 */
     @Inject(ConfigService) private readonly configService: ConfigService
@@ -55,7 +54,7 @@ export class RateLimitGuard implements CanActivate {
     throw new HttpException('请求过于频繁，请稍后重试', HttpStatus.TOO_MANY_REQUESTS);
   }
 
-  /** 创建当前时间窗口的计数记录。 */
+  /** 获取当前有效窗口的记录；窗口过期或不存在时创建新窗口。 */
   private createEntry(current: RateLimitEntry | undefined, now: number, ttl: number): RateLimitEntry {
     if (!current || current.expiresAt <= now) {
       return { count: 0, expiresAt: now + ttl };

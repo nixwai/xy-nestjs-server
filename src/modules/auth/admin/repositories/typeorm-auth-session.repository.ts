@@ -7,19 +7,18 @@ import type { AdminSessionRecord, AuthSessionInput, SessionRotationResult } from
 /** 使用 TypeORM 保存刷新会话。 */
 @Injectable()
 export class TypeOrmAuthSessionRepository implements AuthSessionRepository {
-  /** 创建当前实例。 */
   constructor(
     @InjectRepository(AdminSessionEntity)
     private readonly sessions: Repository<AdminSessionEntity>
   ) {}
 
-  /** findByTokenHash。 */
+  /** 按刷新令牌摘要查询会话。 */
   async findByTokenHash(tokenHash: string): Promise<AdminSessionRecord | null> {
     const item = await this.sessions.findOne({ where: { tokenHash } });
     return item ? this.toRecord(item) : null;
   }
 
-  /** 创建记录 */
+  /** 创建未撤销的刷新令牌会话。 */
   async create(input: AuthSessionInput): Promise<AdminSessionRecord> {
     const item = await this.sessions.save(
       this.sessions.create({
@@ -32,7 +31,7 @@ export class TypeOrmAuthSessionRepository implements AuthSessionRepository {
     return this.toRecord(item);
   }
 
-  /** rotate。 */
+  /** 在事务及行锁保护下轮换会话，并返回 rotated、missing、expired 或 replayed 状态。 */
   async rotate(sessionId: string, replacement: AuthSessionInput, now: Date): Promise<SessionRotationResult> {
     return this.sessions.manager.transaction(async manager => {
       const repository = manager.getRepository(AdminSessionEntity);
@@ -69,7 +68,7 @@ export class TypeOrmAuthSessionRepository implements AuthSessionRepository {
     });
   }
 
-  /** revokeByTokenHash。 */
+  /** 按刷新令牌摘要撤销会话，返回是否找到会话。 */
   async revokeByTokenHash(tokenHash: string, now: Date): Promise<boolean> {
     const item = await this.sessions.findOne({ where: { tokenHash } });
     if (!item) {
@@ -84,7 +83,7 @@ export class TypeOrmAuthSessionRepository implements AuthSessionRepository {
     return true;
   }
 
-  /** 按会话族撤销所有刷新会话。 */
+  /** 撤销同一会话族中尚未撤销的全部会话。 */
   async revokeBySessionFamilyId(sessionFamilyId: string, now: Date): Promise<void> {
     await this.sessions.manager.transaction(async manager => {
       await manager
@@ -98,7 +97,7 @@ export class TypeOrmAuthSessionRepository implements AuthSessionRepository {
     });
   }
 
-  /** 删除已失效且超过保留期的会话族。 */
+  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的会话族，并返回删除的会话数。 */
   async deleteExpiredFamilies(now: Date, cutoff: Date, limit: number): Promise<number> {
     if (limit <= 0) {
       return 0;
@@ -124,7 +123,7 @@ export class TypeOrmAuthSessionRepository implements AuthSessionRepository {
     return result.affected ?? 0;
   }
 
-  /** 将实体转换为领域记录 */
+  /** 将 TypeORM 会话实体映射为领域记录。 */
   private toRecord(item: AdminSessionEntity): AdminSessionRecord {
     return {
       id: String(item.id),

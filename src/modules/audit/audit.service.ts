@@ -17,7 +17,6 @@ import { AuditLogEntity } from './entities/audit-log.entity.js';
 export class AuditService {
   /** 内存中的审计记录。 */
   private readonly memory: AuditLogEntity[] = [];
-  /** 创建当前实例。 */
   constructor(@Optional() @Inject(DataSource) private readonly dataSource?: DataSource) {}
 
   /** 返回审计查询使用的动作、资源和结果选项。 */
@@ -32,7 +31,7 @@ export class AuditService {
     };
   }
 
-  /** 写入不包含敏感字段的审计记录。 */
+  /** 写入审计记录；数据库连接未初始化时保存在内存。 */
   async record(input: AuditRecordInput): Promise<void> {
     const payload = {
       actorAdminId: input.actorAdminId,
@@ -118,7 +117,7 @@ export class AuditService {
     return true;
   }
 
-  /** parseCursor。 */
+  /** 解析游标中的创建时间和数字 ID；格式无效时抛出 BadRequestException。 */
   private parseCursor(value: string): AuditLogCursor {
     const payload = decodeCursor(value);
     const createdAt = payload?.createdAt ? new Date(payload.createdAt) : null;
@@ -129,7 +128,7 @@ export class AuditService {
     return { createdAt, id };
   }
 
-  /** isAfterCursor。 */
+  /** 判断记录是否位于倒序游标的下一页范围内：创建时间更早，或同一时间下 ID 更小。 */
   private isAfterCursor(item: AuditLogEntity, cursor: AuditLogCursor | null): boolean {
     if (!cursor) {
       return true;
@@ -140,7 +139,7 @@ export class AuditService {
     );
   }
 
-  /** toCursorResult。 */
+  /** 截取当前页，并生成 hasMore 与下一页游标。 */
   private toCursorResult(records: AuditLogEntity[], limit: number): CursorPageResult<AuditLogResponse> {
     const hasMore = records.length > limit;
     const items = records.slice(0, limit).map(item => this.toResponse(item));
@@ -158,7 +157,7 @@ export class AuditService {
     };
   }
 
-  /** 将审计实体转换为接口响应，避免直接暴露持久化实体。 */
+  /** 将审计记录转换为接口响应结构。 */
   private toResponse(item: AuditLogEntity): AuditLogResponse {
     return {
       id: String(item.id),

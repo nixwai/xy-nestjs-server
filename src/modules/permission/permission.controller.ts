@@ -13,7 +13,6 @@ import { PermissionService } from './permission.service.js';
 @Controller('permission')
 @RootOnly()
 export class PermissionController {
-  /** 创建当前实例。 */
   constructor(@Inject(PermissionService) private readonly permissionService: PermissionService) {}
 
   /** 查询完整权限目录。 */

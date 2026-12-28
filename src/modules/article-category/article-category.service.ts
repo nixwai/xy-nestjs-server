@@ -17,7 +17,6 @@ import type { ArticleCategoryCreateDto, ArticleCategoryUpdateDto } from './dto/a
 /** 管理分类名称、显示顺序与删除前的引用约束。 */
 @Injectable()
 export class ArticleCategoryService {
-  /** 注入分类持久化、公共身份与引用查询。 */
   constructor(
     @Inject(ARTICLE_CATEGORY_STORE) private readonly store: ArticleCategoryStore,
     @Inject(ARTICLE_CATEGORY_TRANSACTION_RUNNER) private readonly transactions: ArticleCategoryTransactionRunner,
@@ -43,12 +42,12 @@ export class ArticleCategoryService {
     return category ? { id: category.id, name: category.name } : null;
   }
 
-  /** 批量查询分类显示信息，避免调用方逐条访问持久化。 */
+  /** 批量查询分类显示信息，并按 ID 去重读取。 */
   findMany(ids: readonly string[]): Promise<CategoryOption[]> {
     return this.store.findByIds([...new Set(ids)]);
   }
 
-  /** 在调用方业务事务中保护即将被引用的分类。 */
+  /** 按 ID 读取分类，并在当前事务中锁定该行。 */
   async lockForReference(id: string): Promise<CategoryOption | null> {
     const category = await this.store.findById(id, true);
     return category ? { id: category.id, name: category.name } : null;

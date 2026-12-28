@@ -8,7 +8,7 @@ import {
   UpdateDateColumn
 } from 'typeorm';
 
-/** 微信用户数据。 */
+/** 用户持久化数据。 */
 @Entity({ name: 'user' })
 @Index('uk_user_open_id', ['openId'], { unique: true })
 @Index('idx_user_deleted_at', ['deletedAt'])

@@ -19,7 +19,7 @@ import type { UploadImageFile } from './types/upload-image-file.type.js';
 import { ResourceUrlService } from '#/common/services/index.js';
 import type { UploadImageResult } from './types/upload-result.type.js';
 
-/** 图片上传接口。 */
+/** 提供单张和批量图片上传接口。 */
 @ApiTags('图片上传')
 @ApiBearerAuth()
 @ApiCommonResponses()
@@ -27,7 +27,6 @@ import type { UploadImageResult } from './types/upload-result.type.js';
 @AdminOnly()
 @Authenticated()
 export class UploadController {
-  /** 创建当前实例。 */
   constructor(
     @Inject(UploadService) private readonly uploadService: UploadService,
     @Inject(ResourceUrlService) private readonly resourceUrls: ResourceUrlService

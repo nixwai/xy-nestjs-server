@@ -25,7 +25,6 @@ function toPageQuery(query: PageQueryDto): { page: number; pageSize: number; ski
 /** 使用 TypeORM 保存素材图片。 */
 @Injectable()
 export class TypeOrmAssetImageRepository implements AssetImageRepository {
-  /** 创建当前实例。 */
   constructor(@InjectRepository(AssetImageEntity) private readonly images: Repository<AssetImageEntity>) {}
 
   /** 按直属文件夹分页查询有效图片。 */

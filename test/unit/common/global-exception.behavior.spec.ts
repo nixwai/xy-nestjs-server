@@ -14,15 +14,15 @@ import { DomainConflictError, DomainNotFoundError } from '#/common/errors/index.
 import { GlobalExceptionFilter } from '#/common/filters/global-exception.filter.js';
 import type { ApiErrorResponse } from '#/common/types/index.js';
 import { ImageBatchUploadException } from '#/modules/upload/errors/image-batch-upload.exception.js';
-/** 定义 ResponseMock 数据契约。 */
+/** 异常过滤器测试使用的 HTTP 响应替身。 */
 interface ResponseMock {
-  /** 当前状态。 */
+  /** 模拟设置 HTTP 状态码的方法。 */
   status: ReturnType<typeof vi.fn>;
-  /** JSON 响应方法。 */
+  /** 模拟写入 JSON 响应的方法。 */
   json: ReturnType<typeof vi.fn>;
 }
 
-/** 构造异常过滤器测试上下文 */
+/** 创建异常过滤器测试使用的执行上下文。 */
 function createHost(
   request: Partial<{
     /** 请求方法。 */
@@ -62,10 +62,10 @@ function readPayload(response: ResponseMock): ApiErrorResponse {
   return response.json.mock.calls[0]?.[0] as ApiErrorResponse;
 }
 
-/** 构造数据库查询异常 */
+/** 构造带指定驱动错误的数据库查询异常。 */
 function createQueryFailedError(
   driverError: Error & {
-    /** 业务编码。 */
+    /** 数据库驱动错误编码。 */
     code?: string;
     /** 数据库错误编号。 */
     errno?: number;

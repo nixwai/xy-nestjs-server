@@ -23,7 +23,6 @@ import { UserService } from './user.service.js';
 @Controller('user')
 @UserOnly()
 export class UserController {
-  /** 创建当前实例。 */
   constructor(@Inject(UserService) private readonly userService: UserService) {}
 
   /** 查询当前登录用户的公开资料。 */
@@ -42,7 +41,6 @@ export class UserController {
 @Controller('user')
 @AdminOnly()
 export class UserManagementController {
-  /** 创建当前实例。 */
   constructor(@Inject(UserService) private readonly userService: UserService) {}
 
   /** 查询用户列表。 */

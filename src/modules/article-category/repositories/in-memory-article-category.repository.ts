@@ -25,7 +25,6 @@ function toRecord({ deletedAt: _deletedAt, ...record }: CategoryStateRecord): Ca
 /** 保存分类自身数据，写入使用共享事务快照。 */
 @Injectable()
 export class InMemoryArticleCategoryRepository implements ArticleCategoryStore, ArticleCategoryTransactionRunner {
-  /** 注入与内容仓储共用的事务上下文。 */
   constructor(@Inject(MemoryTransactionContext) private readonly context: MemoryTransactionContext) {}
 
   private get state(): CategoryState {

@@ -67,7 +67,7 @@ export class AdminCreateRequestDto {
   @MaxLength(64, { message: usernameValidation.maxLength(64) })
   @Matches(/^[A-Za-z0-9._-]+$/, { message: '用户名格式不正确' })
   username!: string;
-  /** 密码内容。 */
+  /** Base64 编码的密码密文。 */
   @ApiProperty({
     type: String,
     maxLength: 512,
@@ -105,7 +105,7 @@ export class AdminCreateRequestDto {
 
 /** 更新管理员请求。 */
 export class AdminUpdateRequestDto {
-  /** 唯一标识。 */
+  /** 管理员主键。 */
   @ApiProperty({ type: String, example: '1', description: '待更新管理员 ID。' })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })
@@ -124,7 +124,7 @@ export class AdminUpdateRequestDto {
   @MaxLength(64, { message: usernameValidation.maxLength(64) })
   @Matches(/^[A-Za-z0-9._-]+$/, { message: '用户名格式不正确' })
   username?: string;
-  /** 密码内容。 */
+  /** Base64 编码的密码密文。 */
   @ApiPropertyOptional({
     type: String,
     maxLength: 512,
@@ -170,12 +170,12 @@ export class AdminUpdateRequestDto {
 
 /** 重置管理员密码请求。 */
 export class AdminResetPasswordRequestDto {
-  /** 唯一标识。 */
+  /** 管理员主键。 */
   @ApiProperty({ type: String, example: '2', description: '待重置管理员 ID。' })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })
   id!: string;
-  /** 密码内容。 */
+  /** Base64 编码的密码密文。 */
   @ApiProperty({
     type: String,
     maxLength: 512,
@@ -203,7 +203,7 @@ export class AdminResetPasswordRequestDto {
 
 /** 删除管理员请求。 */
 export class AdminSoftDeleteRequestDto {
-  /** 唯一标识。 */
+  /** 管理员主键。 */
   @ApiProperty({ type: String, example: '1', description: '待删除管理员 ID。' })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })

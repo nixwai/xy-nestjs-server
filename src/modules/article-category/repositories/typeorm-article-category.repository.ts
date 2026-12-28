@@ -33,7 +33,6 @@ function rethrowDuplicate(error: unknown): never {
 /** 只维护分类数据，所有查询使用当前事务管理器。 */
 @Injectable()
 export class TypeOrmArticleCategoryRepository implements ArticleCategoryStore {
-  /** 注入与内容仓储共用的事务上下文。 */
   constructor(@Inject(TypeOrmTransactionContext) private readonly context: TypeOrmTransactionContext) {}
 
   private get categories(): Repository<ArticleCategoryEntity> {

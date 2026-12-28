@@ -3,7 +3,7 @@ import { PageResponseDto } from '#/common/dto/index.js';
 
 /** 公共文章分类。 */
 export class ArticleCategoryResponseDto {
-  /** 主键。 */
+  /** 分类主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 分类名称。 */
   @ApiProperty({ type: String }) name!: string;
@@ -21,7 +21,7 @@ export class ArticleCategoryResponseDto {
 
 /** 文章分类选择项。 */
 export class ArticleCategoryOptionResponseDto {
-  /** 主键。 */
+  /** 分类主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 分类名称。 */
   @ApiProperty({ type: String }) name!: string;

@@ -11,10 +11,9 @@ import type { ArticlePublishedContent } from './types/article.types.js';
 import { toPublicArticleHtml, toPublicArticleImageUrl, toPublicArticleSummary } from './utils/article-content.util.js';
 import { requirePublishedArticle } from './utils/article-state.util.js';
 
-/** 查询文章生命周期数据，并通过公开分类服务组装展示信息。 */
+/** 查询文章列表、当前内容、历史版本和编辑分类选项。 */
 @Injectable()
 export class ArticleQueryService {
-  /** 注入文章数据访问、分类与图片地址生成能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService,

@@ -1,6 +1,6 @@
 /** 菜单持久化记录。 */
 export interface MenuRecord {
-  /** 唯一标识。 */
+  /** 菜单主键。 */
   id: string;
   /** 菜单稳定标识。 */
   menuKey: string;
@@ -22,7 +22,7 @@ export interface MenuRecord {
 
 /** 管理端菜单列表项，附带菜单所需权限当前是否可用。 */
 export interface MenuListItem extends MenuRecord {
-  /** 权限可用性。 */
+  /** 绑定权限当前是否启用；没有绑定权限时为 true。 */
   permissionAvailable: boolean;
 }
 

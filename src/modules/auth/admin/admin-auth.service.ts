@@ -13,7 +13,6 @@ import type { AuthTokenResponseDto } from './dto/index.js';
 /** 管理员认证业务服务。 */
 @Injectable()
 export class AdminAuthService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(AdminService) private readonly adminService: AdminService,
     private readonly sessionRepository: AuthSessionRepository,
@@ -93,15 +92,15 @@ export class AdminAuthService {
     const admin = await this.findAdminById(adminId);
     return Boolean(admin && (await verifyPassword(password, admin.passwordHash, admin.passwordSalt)));
   }
-  /** findAdminByUsername。 */
+  /** 按用户名查询管理员记录。 */
   private async findAdminByUsername(username: string): Promise<AdminRecord | null> {
     return this.adminService.findByUsername(username);
   }
-  /** findAdminById。 */
+  /** 按 ID 查询管理员记录。 */
   private async findAdminById(id: string): Promise<AdminRecord | null> {
     return this.adminService.findById(id);
   }
-  /** issueTokens。 */
+  /** 创建新的刷新令牌会话并返回令牌响应。 */
   private async issueTokens(admin: AdminRecord): Promise<AuthTokenResponseDto> {
     const refreshToken = createRefreshToken();
     await this.sessionRepository.create({
@@ -112,7 +111,7 @@ export class AdminAuthService {
     });
     return this.buildTokenResponse(admin, refreshToken);
   }
-  /** buildTokenResponse。 */
+  /** 使用管理员信息、访问令牌和刷新令牌构造登录响应。 */
   private buildTokenResponse(admin: AdminRecord, refreshToken: string): AuthTokenResponseDto {
     return {
       accessToken: this.jwtTokenService.signAccessToken(admin.id, 'admin'),
@@ -128,11 +127,9 @@ export class AdminAuthService {
       }
     };
   }
-  /** 获取accessTokenExpiresIn。 */
   private get accessTokenExpiresIn(): number {
     return parseDuration(this.configService.getOrThrow<string>('jwt.accessTokenExpiresIn'));
   }
-  /** 获取refreshTokenExpiresIn。 */
   private get refreshTokenExpiresIn(): number {
     return parseDuration(this.configService.getOrThrow<string>('jwt.refreshTokenExpiresIn'));
   }

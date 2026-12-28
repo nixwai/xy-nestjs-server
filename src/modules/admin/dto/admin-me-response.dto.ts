@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { AdminResponseDto } from './admin-response.dto.js';
 /** 管理员菜单项。 */
 export class AdminMenuItemResponseDto {
-  /** 唯一标识。 */
+  /** 菜单主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 菜单稳定标识。 */
   @ApiProperty({ type: String }) menuKey!: string;

@@ -8,12 +8,12 @@ export class InMemoryUserAuthSessionRepository implements UserAuthSessionReposit
   /** 下一个可分配的内存记录标识。 */
   private nextId = 1;
 
-  /** 按刷新令牌摘要查询会话。 */
+  /** 按刷新令牌摘要查询用户会话。 */
   async findByTokenHash(tokenHash: string): Promise<UserSessionRecord | null> {
     return [...this.sessions.values()].find(item => item.tokenHash === tokenHash) ?? null;
   }
 
-  /** 创建会话。 */
+  /** 创建未撤销的用户刷新令牌会话。 */
   async create(input: UserAuthSessionInput): Promise<UserSessionRecord> {
     const item: UserSessionRecord = {
       id: String(this.nextId++),
@@ -27,7 +27,7 @@ export class InMemoryUserAuthSessionRepository implements UserAuthSessionReposit
     return { ...item };
   }
 
-  /** 轮换会话。 */
+  /** 轮换用户刷新令牌会话，并返回 rotated、missing、expired 或 replayed 状态。 */
   async rotate(
     sessionId: string,
     replacement: UserAuthSessionInput,
@@ -50,7 +50,7 @@ export class InMemoryUserAuthSessionRepository implements UserAuthSessionReposit
     return { status: 'rotated', session: next };
   }
 
-  /** 按令牌摘要撤销会话。 */
+  /** 按刷新令牌摘要撤销用户会话，返回是否找到会话。 */
   async revokeByTokenHash(tokenHash: string, now: Date): Promise<boolean> {
     const item = await this.findByTokenHash(tokenHash);
     if (!item) return false;
@@ -59,7 +59,7 @@ export class InMemoryUserAuthSessionRepository implements UserAuthSessionReposit
     return true;
   }
 
-  /** 按会话族撤销所有刷新会话。 */
+  /** 撤销同一会话族中尚未撤销的全部用户会话。 */
   async revokeBySessionFamilyId(sessionFamilyId: string, now: Date): Promise<void> {
     for (const item of this.sessions.values()) {
       if (item.sessionFamilyId === sessionFamilyId && !item.revokedAt) {
@@ -68,7 +68,7 @@ export class InMemoryUserAuthSessionRepository implements UserAuthSessionReposit
     }
   }
 
-  /** 删除已失效且超过保留期的会话族。 */
+  /** 删除所有会话均已失效且最后过期时间不晚于截止时间的用户会话族，并返回删除的会话数。 */
   async deleteExpiredFamilies(now: Date, cutoff: Date, limit: number): Promise<number> {
     if (limit <= 0) {
       return 0;

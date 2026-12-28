@@ -9,7 +9,6 @@ const ARTICLE_IMAGE_CATEGORY = 'article';
 /** 上传文章独立图片，不建立素材目录或素材记录。 */
 @Injectable()
 export class ArticleImageService {
-  /** 复用现有图片处理、对象存储与公开地址能力。 */
   constructor(
     @Inject(UploadService) private readonly uploads: UploadService,
     @Inject(ResourceUrlService) private readonly urls: ResourceUrlService

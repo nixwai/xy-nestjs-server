@@ -1,11 +1,11 @@
 import { QueryFailedError } from 'typeorm';
-/** 定义 MysqlDriverError 数据契约。 */
+/** MySQL 驱动错误的可读取字段。 */
 interface MysqlDriverError {
-  /** 业务编码。 */
+  /** 驱动错误编码。 */
   code?: string;
   /** 数据库错误编号。 */
   errno?: number;
-  /** 响应消息。 */
+  /** 驱动错误消息。 */
   message?: string;
   /** 数据库错误消息。 */
   sqlMessage?: string;

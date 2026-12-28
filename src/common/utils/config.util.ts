@@ -20,7 +20,7 @@ export function mergeConfig(base: ConfigRecord, override: ConfigRecord): ConfigR
 }
 
 /**
- * 加载仓库内唯一的基础 YAML 配置模板。
+ * 读取 config/config.yaml 并返回对象配置。
  *
  * @param cwd - 仓库工作目录。
  * @returns 解析后的配置对象；模板为空或非对象时返回空对象。

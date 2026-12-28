@@ -1,10 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { HttpCode } from '../enums/index.js';
 
-/**
- * 携带可公开安全明细的客户端业务异常，固定使用 HTTP 400 与 BAD_REQUEST 业务码。
- * 子类必须在构造前显式选择、脱敏并冻结嵌套字段；不得传入原始记录或外部异常对象。
- */
+/** 携带可公开业务明细的客户端业务异常，业务码固定为 BAD_REQUEST。 */
 export abstract class PublicBusinessException<T extends object> extends BadRequestException {
   readonly #publicDetails: Readonly<T>;
 
@@ -13,17 +10,17 @@ export abstract class PublicBusinessException<T extends object> extends BadReque
     this.#publicDetails = Object.freeze(safeDetails);
   }
 
-  /** 不允许调用方指定成功码、服务端错误码或任意状态码。 */
+  /** 业务码固定为 BAD_REQUEST。 */
   get code(): HttpCode.BAD_REQUEST {
     return HttpCode.BAD_REQUEST;
   }
 
-  /** 唯一归一化明细，供业务测试和调用方读取。 */
+  /** 构造时冻结的可公开业务明细。 */
   get details(): Readonly<T> {
     return this.#publicDetails;
   }
 
-  /** 公开响应与内部明细共享同一真源，不做第二次映射。 */
+  /** 返回与 details 相同的可公开业务明细。 */
   get data(): Readonly<T> {
     return this.#publicDetails;
   }

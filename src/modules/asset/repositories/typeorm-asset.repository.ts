@@ -16,7 +16,6 @@ import type { AssetFolderRepository } from './asset-repository.port.js';
 /** 使用 MySQL 保存素材文件夹。 */
 @Injectable()
 export class TypeOrmAssetFolderRepository implements AssetFolderRepository {
-  /** 创建当前实例。 */
   constructor(@InjectRepository(AssetFolderEntity) private readonly folders: Repository<AssetFolderEntity>) {}
 
   /** 按数据范围查询有效文件夹，按拥有者、父级和名称排列。 */

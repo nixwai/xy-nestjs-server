@@ -24,7 +24,6 @@ import { assertDraftRevision, assertNoPendingReview } from './utils/article-stat
 /** 创建、恢复和保存仅编辑者本人可访问的文章草稿。 */
 @Injectable()
 export class ArticleDraftService {
-  /** 注入草稿持久化、事务、资源地址和分类能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ARTICLE_TRANSACTION_RUNNER) private readonly transactions: ArticleTransactionRunner,

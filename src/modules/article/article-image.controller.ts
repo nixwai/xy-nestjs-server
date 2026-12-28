@@ -18,7 +18,6 @@ const fileLimits = { files: 1, fields: 0 };
 @AdminOnly()
 @Controller('article/image')
 export class ArticleImageController {
-  /** 注入文章图片处理服务。 */
   constructor(@Inject(ArticleImageService) private readonly images: ArticleImageService) {}
 
   /** 上传正文图片，保留 GIF 动画。 */

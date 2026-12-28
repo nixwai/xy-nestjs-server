@@ -79,6 +79,7 @@ export class BoundedMemoryStorage implements StorageEngine {
     this.retainedBytes = 0;
   }
 
+  /** 中止当前请求的上传，并向所有未完成文件回调返回上传中断错误。 */
   abortRequest(): void {
     this.abort(new BadRequestException('上传请求已中断'));
   }
@@ -95,7 +96,7 @@ export class BoundedMemoryStorage implements StorageEngine {
   }
 }
 
-/** Multer模块共享适配器；每个请求创建独立预算，禁止跨请求累计或持有buffer。 */
+/** Multer 共享存储适配器，按请求创建独立的内存存储并在请求结束时清理 buffer。 */
 export class RequestBoundedMemoryStorage implements StorageEngine {
   private readonly requests = new WeakMap<Request, BoundedMemoryStorage>();
   constructor(private readonly budget = UPLOAD_MEMORY_BUDGET) {}

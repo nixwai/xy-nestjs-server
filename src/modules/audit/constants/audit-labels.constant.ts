@@ -24,9 +24,11 @@ export const AUDIT_RESOURCE_LABELS: Readonly<Record<string, string>> = Object.fr
   permission: '权限',
   menu: '菜单'
 });
+/** 将审计动作编码转换为中文展示名称，未知编码保持原值。 */
 export function getAuditActionLabel(action: string): string {
   return AUDIT_ACTION_LABELS[action] ?? action;
 }
+/** 将资源类型编码转换为中文展示名称，未知编码保持原值。 */
 export function getAuditResourceLabel(resourceType: string): string {
   return AUDIT_RESOURCE_LABELS[resourceType] ?? resourceType;
 }

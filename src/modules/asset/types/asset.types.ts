@@ -16,7 +16,7 @@ export interface AssetFolderRecord {
   updatedAt: Date;
 }
 
-/** 创建文件夹的业务输入，父级与拥有者省略时由服务解析归属。 */
+/** 创建文件夹的业务输入，可省略父级或拥有者。 */
 export interface AssetFolderCreateRequest {
   /** 文件夹名称。 */
   name: string;

@@ -14,7 +14,6 @@ export class PasswordTransportService {
   private readonly privateKey: KeyObject;
   /** 提供给客户端的 RSA 公钥。 */
   private readonly publicKeyPem: string;
-  /** 创建当前实例。 */
   constructor(@Inject(ConfigService) private readonly configService: ConfigService) {
     const encodedPrivateKey = this.configService.getOrThrow<string>('auth.rsaPrivateKey');
     const privateKey = parsePrivateKey(encodedPrivateKey);
@@ -50,7 +49,7 @@ export class PasswordTransportService {
     return this.decryptPassword(ciphertext, label);
   }
 
-  /** decryptTransport。 */
+  /** 校验 Base64 编码与密文长度后使用 RSA-OAEP-SHA256 解密，失败时统一抛出 BadRequestException。 */
   private decryptTransport(ciphertext: string): string {
     try {
       if (!BASE64_CIPHERTEXT_PATTERN.test(ciphertext)) {

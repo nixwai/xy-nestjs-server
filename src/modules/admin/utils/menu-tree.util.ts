@@ -12,7 +12,7 @@ export function buildMenuTree(items: MenuListItem[], isRoot: boolean, permission
   const byParent = new Map<string | null, MenuListItem[]>();
   items.forEach(item => byParent.set(item.parentKey, [...(byParent.get(item.parentKey) ?? []), item]));
   const directoryKeys = new Set(items.flatMap(item => (item.parentKey === null ? [] : [item.parentKey])));
-  /** build。 */
+  /** 按父级递归构建当前层级的可见菜单，并剔除没有可见子项的目录。 */
   const build = (parentKey: string | null): MenuTreeItem[] => {
     return (byParent.get(parentKey) ?? [])
       .filter(item => item.isActive && (!item.isRootOnly || isRoot) && isPermissionAvailable(item, permissions))

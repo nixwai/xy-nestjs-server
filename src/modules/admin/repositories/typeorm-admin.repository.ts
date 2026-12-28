@@ -13,7 +13,6 @@ import type { AdminCreateInput, AdminRecord, AdminUpdateInput } from '../types/a
 /** 使用 TypeORM 保存管理员账户和角色关系。 */
 @Injectable()
 export class TypeOrmAdminRepository implements AdminRepository {
-  /** 创建当前实例。 */
   constructor(
     @InjectRepository(AdminEntity)
     private readonly admins: Repository<AdminEntity>,
@@ -23,7 +22,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     private readonly adminSessions: Repository<AdminSessionEntity>
   ) {}
 
-  /** 按用户名查询记录 */
+  /** 按用户名查询未软删除的管理员。 */
   async findByUsername(username: string): Promise<AdminRecord | null> {
     const item = await this.admins.findOne({
       where: { username }
@@ -31,7 +30,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     return item ? this.toRecord(item) : null;
   }
 
-  /** 按标识查询记录 */
+  /** 按 ID 查询未软删除的管理员。 */
   async findById(id: string): Promise<AdminRecord | null> {
     const item = await this.admins.findOne({
       where: { id }
@@ -39,7 +38,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     return item ? this.toRecord(item) : null;
   }
 
-  /** 查询记录列表 */
+  /** 按筛选条件分页查询未软删除管理员，按创建时间和 ID 倒序返回。 */
   async list(query: AdminListQueryDto = new AdminListQueryDto()): Promise<PageResult<AdminRecord>> {
     const builder = this.admins
       .createQueryBuilder('admin')
@@ -70,7 +69,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     };
   }
 
-  /** 创建记录 */
+  /** 创建管理员；用户名重复时抛出 DomainConflictError。 */
   async create(input: AdminCreateInput): Promise<AdminRecord> {
     try {
       const item = await this.admins.save(
@@ -90,7 +89,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     }
   }
 
-  /** 更新记录 */
+  /** 更新管理员；用户名重复时抛出 DomainConflictError，目标不存在时抛出 DomainNotFoundError。 */
   async update(id: string, input: AdminUpdateInput): Promise<AdminRecord> {
     const item = await this.findEntityOrThrow(id);
     this.admins.merge(item, input);
@@ -104,7 +103,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     }
   }
 
-  /** 软删除记录 */
+  /** 软删除管理员，并清理角色关系、撤销尚未撤销的会话。 */
   async softDelete(id: string): Promise<void> {
     const item = await this.findEntityOrThrow(id);
     const deletedAt = new Date();
@@ -116,21 +115,21 @@ export class TypeOrmAdminRepository implements AdminRepository {
     );
   }
 
-  /** countActiveRoots。 */
+  /** 统计未软删除、启用且为根管理员的数量。 */
   async countActiveRoots(): Promise<number> {
     return this.admins.count({
       where: { isActive: true, isRoot: true }
     });
   }
 
-  /** listRoleIds。 */
+  /** 查询管理员已绑定的角色 ID；管理员不存在时抛出 DomainNotFoundError。 */
   async listRoleIds(adminId: string): Promise<string[]> {
     await this.findEntityOrThrow(adminId);
     const items = await this.adminRoles.find({ where: { adminId } });
     return items.map(item => String(item.roleId));
   }
 
-  /** listRoleIdsByAdminIds。 */
+  /** 批量查询管理员角色 ID，并为每个输入 ID 返回一项，无角色时为空数组。 */
   async listRoleIdsByAdminIds(adminIds: string[]): Promise<Map<string, string[]>> {
     const result = new Map<string, string[]>(adminIds.map(id => [id, []]));
     if (!adminIds.length) {
@@ -149,7 +148,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     return result;
   }
 
-  /** 为管理员绑定角色 */
+  /** 为管理员绑定角色；关系重复时抛出 DomainConflictError。 */
   async bindRole(adminId: string, roleId: string): Promise<void> {
     await this.findEntityOrThrow(adminId);
     if (await this.adminRoles.findOne({ where: { adminId, roleId } })) {
@@ -165,13 +164,13 @@ export class TypeOrmAdminRepository implements AdminRepository {
     }
   }
 
-  /** 解除管理员角色绑定 */
+  /** 解除管理员角色绑定；绑定不存在时不做处理。 */
   async unbindRole(adminId: string, roleId: string): Promise<void> {
     await this.findEntityOrThrow(adminId);
     await this.adminRoles.delete({ adminId, roleId });
   }
 
-  /** findEntityOrThrow。 */
+  /** 按 ID 获取管理员实体，不存在时抛出 DomainNotFoundError。 */
   private async findEntityOrThrow(id: string): Promise<AdminEntity> {
     const item = await this.admins.findOne({
       where: { id }
@@ -182,7 +181,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     return item;
   }
 
-  /** 将实体转换为领域记录 */
+  /** 将 TypeORM 实体映射为管理员领域记录。 */
   private toRecord(item: AdminEntity): AdminRecord {
     return {
       id: String(item.id),
@@ -197,7 +196,7 @@ export class TypeOrmAdminRepository implements AdminRepository {
     };
   }
 
-  /** isDuplicate。 */
+  /** 判断异常是否为 MySQL 唯一键冲突。 */
   private isDuplicate(error: unknown): boolean {
     return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ER_DUP_ENTRY';
   }

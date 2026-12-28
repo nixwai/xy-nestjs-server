@@ -13,7 +13,6 @@ export class PermissionService implements OnModuleInit {
   private readonly logger = new Logger(PermissionService.name);
   /** 注册表声明的权限编码集合，用于识别注册表之外的历史权限。 */
   private readonly registeredCodes = new Set(REGISTERED_PERMISSIONS.map(definition => definition.code));
-  /** 创建当前实例。 */
   constructor(
     @Inject(PERMISSION_REPOSITORY) private readonly repository: PermissionRepository,
     @Inject(AuditService) private readonly auditService: AuditService

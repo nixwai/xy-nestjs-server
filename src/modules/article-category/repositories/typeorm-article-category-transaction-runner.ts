@@ -6,7 +6,6 @@ import { TypeOrmArticleCategoryRepository } from './typeorm-article-category.rep
 /** 为分类写操作提供共享数据库事务。 */
 @Injectable()
 export class TypeOrmArticleCategoryTransactionRunner implements ArticleCategoryTransactionRunner {
-  /** 注入与内容事务共用的数据库上下文。 */
   constructor(@Inject(TypeOrmTransactionContext) private readonly context: TypeOrmTransactionContext) {}
 
   /** 在当前事务中执行回调，未开启事务时使用 READ COMMITTED。 */

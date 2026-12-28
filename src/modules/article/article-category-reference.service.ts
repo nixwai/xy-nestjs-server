@@ -3,10 +3,9 @@ import type { ArticleCategoryReferences } from '../article-category/types/articl
 import { ARTICLE_STORE } from './repositories/article-repository.port.js';
 import type { ArticleStore } from './repositories/article-repository.port.js';
 
-/** 向分类领域公开当前文章与草稿的引用查询，不传播持久化实现。 */
+/** 查询分类是否仍被当前文章、草稿或待审核版本引用。 */
 @Injectable()
 export class ArticleCategoryReferenceService implements ArticleCategoryReferences {
-  /** 注入文章自身的持久化契约。 */
   constructor(@Inject(ARTICLE_STORE) private readonly articles: ArticleStore) {}
 
   /** 历史快照不阻止分类删除，文章、草稿和待审核版本仍保留引用。 */

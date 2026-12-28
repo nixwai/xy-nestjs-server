@@ -13,7 +13,7 @@ const responseProperties = {
     description: '面向客户端的响应消息。'
   }
 };
-/** 构造createBusinessResponseSchema。 */
+/** 构造同时包含成功响应和错误响应的 OpenAPI 数据模式。 */
 function createBusinessResponseSchema(data: Record<string, unknown>) {
   return {
     oneOf: [

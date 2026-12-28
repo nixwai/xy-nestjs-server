@@ -7,18 +7,18 @@ import type {
 export const PERMISSION_REPOSITORY = Symbol('PERMISSION_REPOSITORY');
 /** 权限持久化访问契约。 */
 export interface PermissionRepository {
-  /** 查询记录列表 */
+  /** 查询全部权限记录。 */
   list(): Promise<PermissionRecord[]>;
-  /** 按标识查询记录 */
+  /** 按权限主键查询权限记录。 */
   findById(id: string): Promise<PermissionRecord | null>;
-  /** 按标识批量查询记录 */
+  /** 按权限主键批量查询权限记录。 */
   findByIds(ids: string[]): Promise<PermissionRecord[]>;
-  /** 按编码查询记录 */
+  /** 按权限编码查询权限记录。 */
   findByCode(code: string): Promise<PermissionRecord | null>;
-  /** 创建记录 */
+  /** 创建权限记录。 */
   create(input: PermissionCreateInput): Promise<PermissionRecord>;
-  /** updateDefinition。 */
+  /** 更新权限定义字段；权限不存在时抛出 DomainNotFoundError。 */
   updateDefinition(id: string, patch: PermissionDefinitionPatch): Promise<PermissionRecord>;
-  /** setActive。 */
+  /** 设置权限启用状态；权限不存在时抛出 DomainNotFoundError。 */
   setActive(id: string, isActive: boolean): Promise<PermissionRecord>;
 }

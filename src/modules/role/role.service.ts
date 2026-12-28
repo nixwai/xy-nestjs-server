@@ -9,34 +9,33 @@ import type { RoleCreateInput, RoleRecord, RoleUpdateInput } from './types/role.
 /** 角色及角色授权关系应用服务。 */
 @Injectable()
 export class RoleService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(ROLE_REPOSITORY) private readonly repository: RoleRepository,
     @Inject(PermissionService) private readonly permissionService: PermissionService,
     @Inject(AuditService) private readonly auditService: AuditService
   ) {}
 
-  /** 查询角色。 */
+  /** 分页查询未软删除的角色。 */
   listRoles(query: RoleListQueryDto = new RoleListQueryDto()): Promise<PageResult<RoleRecord>> {
     return this.repository.list(query);
   }
 
-  /** 查询角色。 */
+  /** 按 ID 查询未软删除的角色。 */
   findById(id: string): Promise<RoleRecord | null> {
     return this.repository.findById(id);
   }
 
-  /** 批量查询角色。 */
+  /** 按 ID 批量查询角色，保留输入顺序并跳过不存在的记录。 */
   findByIds(ids: string[]): Promise<RoleRecord[]> {
     return this.repository.findByIds(ids);
   }
 
-  /** 查询角色编码。 */
+  /** 按角色编码查询角色。 */
   findByCode(code: string): Promise<RoleRecord | null> {
     return this.repository.findByCode(code);
   }
 
-  /** 创建角色。 */
+  /** 创建角色并记录审计。 */
   async createRole(actorId: string, input: RoleCreateInput): Promise<RoleRecord> {
     const item = await this.repository.create(input);
     await this.auditService.record({
@@ -49,7 +48,7 @@ export class RoleService {
     return item;
   }
 
-  /** 更新角色。 */
+  /** 更新角色名称、描述或启用状态并记录审计。 */
   async updateRole(actorId: string, id: string, input: RoleUpdateInput): Promise<RoleRecord> {
     const item = await this.repository.update(id, input);
     await this.auditService.record({
@@ -62,7 +61,7 @@ export class RoleService {
     return item;
   }
 
-  /** 删除角色。 */
+  /** 软删除角色并记录审计。 */
   async softDeleteRole(actorId: string, id: string): Promise<void> {
     await this.repository.softDelete(id);
     await this.auditService.record({
@@ -73,7 +72,7 @@ export class RoleService {
     });
   }
 
-  /** 批量绑定权限。 */
+  /** 批量绑定权限；校验权限存在、启用、可分配且非受保护。 */
   async bindPermissions(actorId: string, roleId: string, permissionIds: string[]): Promise<void> {
     await this.ensureRoleExists(roleId);
     const uniquePermissionIds = [...new Set(permissionIds)];
@@ -101,7 +100,7 @@ export class RoleService {
     });
   }
 
-  /** 批量解绑权限，不校验权限目录，允许清理已失效的权限关联。 */
+  /** 批量解除角色权限绑定，不校验权限目录，允许清理已失效的权限关联。 */
   async unbindPermissions(actorId: string, roleId: string, permissionIds: string[]): Promise<void> {
     await this.ensureRoleExists(roleId);
     const uniquePermissionIds = [...new Set(permissionIds)];
@@ -117,7 +116,7 @@ export class RoleService {
     });
   }
 
-  /** 确认角色仍存在。 */
+  /** 校验角色存在，不存在时抛出 NotFoundException。 */
   private async ensureRoleExists(roleId: string): Promise<void> {
     if (!(await this.findById(roleId))) {
       throw new NotFoundException('角色不存在');

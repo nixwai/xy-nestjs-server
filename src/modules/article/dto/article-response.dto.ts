@@ -5,7 +5,7 @@ const articleVersionStatusValues = ['pending', 'published', 'rejected'];
 
 /** 当前正式文章、最近发布信息及上下架操作人。 */
 export class ArticleSummaryResponseDto {
-  /** 主键。 */
+  /** 文章主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 文章标题。 */
   @ApiProperty({ type: String }) title!: string;
@@ -101,7 +101,7 @@ export class ArticleContentResponseDto {
 
 /** 不可变文章版本概要。 */
 export class ArticleVersionSummaryResponseDto {
-  /** 主键。 */
+  /** 版本主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 文章主键。 */
   @ApiProperty({ type: String }) articleId!: string;
@@ -137,7 +137,7 @@ export class ArticleVersionSummaryResponseDto {
 
 /** 本人草稿列表概要，不返回正文。 */
 export class ArticleDraftSummaryResponseDto {
-  /** 主键。 */
+  /** 草稿主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 文章主键。 */
   @ApiProperty({ type: String, nullable: true }) articleId!: string | null;

@@ -12,7 +12,6 @@ import { toPublicArticleHtml, toPublicArticleImageUrl } from './utils/article-co
 /** 查询待审核文章列表和预览内容。 */
 @Injectable()
 export class ArticleReviewQueryService {
-  /** 注入文章持久化、分类和资源地址能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService,
