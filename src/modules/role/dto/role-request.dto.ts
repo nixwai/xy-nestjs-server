@@ -63,7 +63,7 @@ export class RoleListQueryDto extends PageQueryDto {
 
 /** 创建角色请求。 */
 export class RoleCreateRequestDto {
-  /** 业务编码。 */
+  /** 角色编码。 */
   @ApiProperty({
     type: String,
     maxLength: 64,
@@ -75,7 +75,7 @@ export class RoleCreateRequestDto {
   @MaxLength(64, { message: codeValidation.maxLength(64) })
   @Matches(/^[a-z][a-z0-9:_-]+$/, { message: '角色编码格式不正确' })
   code!: string;
-  /** 名称。 */
+  /** 角色名称。 */
   @ApiProperty({
     type: String,
     maxLength: 128,
@@ -86,7 +86,7 @@ export class RoleCreateRequestDto {
   @IsNotEmpty({ message: nameValidation.isNotEmpty })
   @MaxLength(128, { message: nameValidation.maxLength(128) })
   name!: string;
-  /** 资源描述。 */
+  /** 角色描述。 */
   @ApiPropertyOptional({
     type: String,
     maxLength: 255,
@@ -101,12 +101,12 @@ export class RoleCreateRequestDto {
 
 /** 更新角色请求。 */
 export class RoleUpdateRequestDto {
-  /** 唯一标识。 */
+  /** 角色主键。 */
   @ApiProperty({ type: String, example: '1', description: '待更新角色 ID。' })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })
   id!: string;
-  /** 名称。 */
+  /** 角色名称。 */
   @ApiPropertyOptional({
     type: String,
     maxLength: 128,
@@ -118,7 +118,7 @@ export class RoleUpdateRequestDto {
   @IsNotEmpty({ message: nameValidation.isNotEmpty })
   @MaxLength(128, { message: nameValidation.maxLength(128) })
   name?: string;
-  /** 资源描述。 */
+  /** 角色描述。 */
   @ApiPropertyOptional({
     type: String,
     maxLength: 255,
@@ -142,7 +142,7 @@ export class RoleUpdateRequestDto {
 
 /** 软删除角色请求。 */
 export class RoleSoftDeleteRequestDto {
-  /** 唯一标识。 */
+  /** 角色主键。 */
   @ApiProperty({ type: String, example: '1', description: '待删除角色 ID。' })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })

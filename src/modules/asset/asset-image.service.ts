@@ -46,9 +46,8 @@ export interface AssetImageUploadResult {
 
 const DEFAULT_UPLOAD_FAILURE_REASON = '图片上传失败，请稍后重试';
 
-/** 批量素材图片全部失败时返回安全的失败明细。 */
+/** 表示批量素材图片全部失败并携带可公开失败明细的业务异常。 */
 export class AssetImageBatchUploadException extends PublicBusinessException<AssetImageUploadResult> {
-  /** 创建公开业务异常。 */
   constructor(result: AssetImageUploadResult) {
     super('所有图片上传失败', {
       success: [],
@@ -72,7 +71,6 @@ const SAFE_FAILURE_REASON_PREFIXES = [
 export class AssetImageService {
   private readonly logger = new Logger(AssetImageService.name);
 
-  /** 创建当前实例。 */
   constructor(
     @Inject(ASSET_IMAGE_REPOSITORY) private readonly images: AssetImageRepository,
     @Inject(ASSET_FOLDER_REPOSITORY) private readonly folders: AssetFolderRepository,
@@ -88,7 +86,7 @@ export class AssetImageService {
   }
 
   /**
-   * 按选中范围搜索图片原始文件名，范围优先级为文件夹、账号、查看范围。
+   * 按选中范围搜索当前图片文件名，范围优先级为文件夹、账号、查看范围。
    *
    * @param actorId - 当前操作者管理员 ID。
    * @param query - 关键词、搜索范围与分页参数。
@@ -112,7 +110,7 @@ export class AssetImageService {
     });
   }
 
-  /** 重命名图片，扩展名沿用原文件名且同一文件夹内不可重名。 */
+  /** 重命名图片，扩展名沿用当前文件名且同一文件夹内不可重名。 */
   async update(actorId: string, id: string, originalName: string): Promise<AssetImageRecord> {
     const image = await this.requireImage(id);
     await this.assertFolderReadAccess(actorId, image.ownerId);
@@ -122,7 +120,7 @@ export class AssetImageService {
     return this.images.update(image.id, { originalName: name });
   }
 
-  /** 软删除图片，数据库记录保留，后续由对象清理任务处理存储文件。 */
+  /** 软删除图片，保留数据库记录与对象存储文件。 */
   async softDelete(actorId: string, id: string): Promise<void> {
     const image = await this.requireImage(id);
     await this.assertFolderReadAccess(actorId, image.ownerId);
@@ -194,7 +192,7 @@ export class AssetImageService {
     return image;
   }
 
-  /** 规范重命名结果，保持原扩展名不被用户输入覆盖。 */
+  /** 归一化重命名结果，保持原扩展名且不受用户输入覆盖。 */
   private normalizeImageName(currentName: string, requestedName: string): string {
     const name = requestedName.trim().replace(/[\\/]/g, '');
     if (!name) throw new BadRequestException('请输入图片名称');
@@ -292,7 +290,7 @@ export class AssetImageService {
     }
   }
 
-  /** 过滤上传失败原因，避免将底层异常内容返回给客户端。 */
+  /** 仅保留预设的上传失败提示，其余错误统一转换为默认提示。 */
   private toFailureReason(error: unknown): string {
     const message = error instanceof Error ? error.message : '';
     const safeReason = SAFE_FAILURE_REASON_PREFIXES.find(reason => message.startsWith(reason));

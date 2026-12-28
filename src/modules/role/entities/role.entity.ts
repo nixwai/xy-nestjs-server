@@ -7,7 +7,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn
 } from 'typeorm';
-/** RBAC 角色。 */
+/** RBAC 角色持久化记录。 */
 @Entity({ name: 'role' })
 @Index('uk_role_code', ['code'], { unique: true })
 @Index('idx_role_deleted_at', ['deletedAt'])
@@ -35,7 +35,7 @@ export class RoleEntity {
   /** 是否由系统维护。 */
   @Column({ name: 'is_system', type: 'boolean', unsigned: true, default: 0 })
   isSystem!: boolean;
-  /** 是否禁止删除和普通权限委派。 */
+  /** 角色是否受系统保护。 */
   @Column({ name: 'is_protected', type: 'boolean', unsigned: true, default: 0 })
   isProtected!: boolean;
   /** 软删除时间。 */

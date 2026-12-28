@@ -12,12 +12,14 @@ export class AliOssObjectStorage implements ObjectStorage {
 
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {}
 
+  /** 写入图片对象并返回对象存储中的实际 Key。 */
   async put(key: string, content: Buffer, mimeType: string): Promise<StoredObject> {
     const result = await this.getClient().put(key, content, { headers: { 'Content-Type': mimeType } });
     const storageKey = result.name ?? key;
     return { storageKey };
   }
 
+  /** 删除指定对象存储 Key 对应的对象。 */
   async delete(key: string): Promise<void> {
     await this.getClient().delete(key);
   }

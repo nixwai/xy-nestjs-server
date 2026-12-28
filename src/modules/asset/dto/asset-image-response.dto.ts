@@ -11,7 +11,7 @@ export class AssetImageResponseDto {
   @ApiProperty({ type: String }) ownerId!: string;
   /** 上传者管理员主键。 */
   @ApiProperty({ type: String }) creatorId!: string;
-  /** 用户上传时使用的原始文件名。 */
+  /** 当前图片文件名，可由重命名接口更新。 */
   @ApiProperty({ type: String }) originalName!: string;
   /** 根据当前环境资源域名动态生成的图片地址。 */
   @ApiProperty({ type: String, format: 'uri' }) url!: string;

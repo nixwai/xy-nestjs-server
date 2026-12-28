@@ -29,7 +29,7 @@ export function assertNoPendingReview(pending: boolean): void {
     });
 }
 
-/** 确认文章具备正式发布状态，供公开摘要映射使用。 */
+/** 确认文章具备正式发布状态并返回带完整发布信息的记录。 */
 export function requirePublishedArticle(article: ArticleRecord): PublishedArticleRecord {
   if (
     !article.currentVersionId ||

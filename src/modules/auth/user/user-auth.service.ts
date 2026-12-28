@@ -16,7 +16,6 @@ import { WECHAT_LOGIN_PROVIDER } from './providers/wechat-login.provider.js';
 /** 微信用户认证业务服务。 */
 @Injectable()
 export class UserAuthService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(UserService) private readonly userService: UserService,
     @Inject(USER_AUTH_SESSION_REPOSITORY) private readonly sessionRepository: UserAuthSessionRepository,
@@ -141,12 +140,10 @@ export class UserAuthService {
     return normalized || undefined;
   }
 
-  /** 获取访问令牌有效期。 */
   private get accessTokenExpiresIn(): number {
     return parseDuration(this.configService.getOrThrow<string>('jwt.accessTokenExpiresIn'));
   }
 
-  /** 获取刷新令牌有效期。 */
   private get refreshTokenExpiresIn(): number {
     return parseDuration(this.configService.getOrThrow<string>('jwt.refreshTokenExpiresIn'));
   }

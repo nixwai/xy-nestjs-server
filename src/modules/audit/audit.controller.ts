@@ -12,7 +12,6 @@ import { AuditService } from './audit.service.js';
 @ApiCommonResponses()
 @Controller('audit')
 export class AuditController {
-  /** 创建当前实例。 */
   constructor(@Inject(AuditService) private readonly auditService: AuditService) {}
 
   /** 查询审计筛选项。 */

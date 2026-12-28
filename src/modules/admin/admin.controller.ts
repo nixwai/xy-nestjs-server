@@ -25,7 +25,6 @@ import { PasswordTransportService } from '#/common/security/index.js';
 @Controller()
 @AdminOnly()
 export class AdminController {
-  /** 创建当前实例。 */
   constructor(
     @Inject(AdminService) private readonly adminService: AdminService,
     @Inject(AdminAuthorizationQueryService) private readonly authorizationQueryService: AdminAuthorizationQueryService,

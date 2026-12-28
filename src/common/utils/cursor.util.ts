@@ -18,7 +18,7 @@ export function decodeCursor(value: string): CursorPayload | null {
   }
 }
 
-/** 校验游标载荷结构 */
+/** 判断值是否为字段值均为字符串的对象。 */
 function isCursorPayload(value: unknown): value is CursorPayload {
   return isRecord(value) && Object.values(value).every(item => typeof item === 'string');
 }

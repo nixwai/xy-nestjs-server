@@ -6,8 +6,11 @@ export type ImageFileExtension = 'jpg' | 'png' | 'webp' | 'gif';
 
 /** 由实际输入格式选择的输出编码及对象存储元数据。 */
 export interface ImageFormatStrategy {
+  /** 输出文件扩展名。 */
   readonly extension: ImageFileExtension;
+  /** 输出 MIME 类型。 */
   readonly mimeType: `image/${OutputImageFormat}`;
+  /** 将 Sharp 管线转换为目标编码；JPEG、PNG、WebP 输出应用压缩质量。 */
   readonly apply: (pipeline: Sharp, quality: number) => Sharp;
 }
 

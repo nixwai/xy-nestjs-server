@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 /** 管理员公开信息。 */
 export class AdminResponseDto {
-  /** 唯一标识。 */
+  /** 管理员主键。 */
   @ApiProperty({ type: String, description: '管理员 ID。', example: '1' })
   id!: string;
   /** 登录用户名。 */

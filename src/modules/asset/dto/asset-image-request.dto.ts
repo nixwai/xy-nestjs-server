@@ -23,7 +23,7 @@ export class AssetImageListQueryDto extends PageQueryDto {
 
 /** 素材图片搜索请求。 */
 export class AssetImageSearchQueryDto extends PageQueryDto {
-  /** 图片原始文件名关键词。 */
+  /** 当前图片文件名关键词。 */
   @ApiProperty({ type: String, maxLength: keywordMaxLength, description: '按图片原始文件名模糊搜索。' })
   @IsString({ message: '关键词必须为字符串' })
   @IsNotEmpty({ message: '请输入搜索关键词' })

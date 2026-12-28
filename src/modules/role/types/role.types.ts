@@ -1,12 +1,12 @@
 /** 角色持久化记录。 */
 export interface RoleRecord {
-  /** 唯一标识。 */
+  /** 角色主键。 */
   id: string;
-  /** 业务编码。 */
+  /** 角色编码。 */
   code: string;
-  /** 名称。 */
+  /** 角色名称。 */
   name: string;
-  /** 资源描述。 */
+  /** 角色描述。 */
   description: string | null;
   /** 是否启用。 */
   isActive: boolean;

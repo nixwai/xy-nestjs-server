@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 /** 菜单管理列表项。 */
 export class MenuResponseDto {
-  /** 唯一标识。 */
+  /** 菜单主键。 */
   @ApiProperty({ type: String }) id!: string;
   /** 菜单稳定标识。 */
   @ApiProperty({ type: String }) menuKey!: string;
@@ -19,6 +19,6 @@ export class MenuResponseDto {
   @ApiProperty({ type: Boolean }) isRootOnly!: boolean;
   /** 是否启用。 */
   @ApiProperty({ type: Boolean }) isActive!: boolean;
-  /** 权限可用性。 */
+  /** 绑定权限当前是否启用；没有绑定权限时为 true。 */
   @ApiProperty({ type: Boolean }) permissionAvailable!: boolean;
 }

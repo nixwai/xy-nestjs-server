@@ -1,18 +1,18 @@
 /** 刷新令牌会话持久化记录。 */
 export interface AdminSessionRecord {
-  /** 唯一标识。 */
+  /** 会话主键。 */
   id: string;
-  /** 目标管理员的唯一标识。 */
+  /** 会话所属管理员主键。 */
   adminId: string;
   /** 会话族标识。 */
   sessionFamilyId: string;
-  /** 令牌Hash 值。 */
+  /** 刷新令牌摘要。 */
   tokenHash: string;
   /** 会话过期时间。 */
   expiresAt: Date;
   /** 会话撤销时间。 */
   revokedAt: Date | null;
-  /** 替代会话标识。 */
+  /** 替换当前会话的新会话主键。 */
   replacedBySessionId: string | null;
   /** 记录创建时间。 */
   createdAt: Date;
@@ -35,12 +35,12 @@ export interface AuthSessionInput {
 /** 会话轮换结果，只有 rotated 携带新会话。 */
 export type SessionRotationResult =
   | {
-      /** 当前状态。 */
+      /** 轮换结果状态。 */
       status: 'rotated';
       /** 认证会话。 */
       session: AdminSessionRecord;
     }
   | {
-      /** 当前状态。 */
+      /** 轮换结果状态。 */
       status: 'missing' | 'expired' | 'replayed';
     };

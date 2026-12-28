@@ -26,7 +26,6 @@ import {
 @AdminOnly()
 @Controller('article')
 export class ArticleController {
-  /** 注入查询、分类选项与状态能力。 */
   constructor(
     @Inject(ArticleQueryService) private readonly articles: ArticleQueryService,
     @Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService,

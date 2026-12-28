@@ -15,8 +15,7 @@ export interface UserRepository {
   list(
     query: PageQueryDto & { id?: string; openId?: string; unionId?: string; nickname?: string; isActive?: boolean }
   ): Promise<PageResult<UserRecord>>;
-  /** 创建用户，可不绑定外部登录身份。
-   */
+  /** 创建用户，可不绑定外部登录身份。 */
   create(input: UserCreateInput): Promise<UserRecord>;
   /** 按微信身份幂等创建或更新用户。 */
   upsertByWechatIdentity(input: UserWechatIdentityInput): Promise<UserRecord>;

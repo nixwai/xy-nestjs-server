@@ -32,7 +32,7 @@ export class InMemoryAssetImageRepository implements AssetImageRepository {
     );
   }
 
-  /** 在指定文件夹集合内按图片原始文件名分页搜索，名称匹配不区分大小写。 */
+  /** 在指定文件夹集合内按当前图片文件名分页搜索，名称匹配不区分大小写。 */
   async search(query: AssetImageFolderSearchQuery): Promise<PageResult<AssetImageRecord>> {
     const { page, pageSize } = toPageQuery(query);
     const folderIds = new Set(query.folderIds);

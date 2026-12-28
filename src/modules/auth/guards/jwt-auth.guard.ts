@@ -10,7 +10,6 @@ import type { AuthenticatedRequest } from '../shared/types/jwt.types.js';
 /** 校验访问令牌并将当前管理员或用户身份写入请求。 */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  /** 创建当前实例。 */
   constructor(
     @Inject(AdminAuthService) private readonly adminAuthService: AdminAuthService,
     @Inject(JwtTokenService) private readonly jwtTokenService: JwtTokenService,
@@ -18,7 +17,7 @@ export class JwtAuthGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector?: Reflector
   ) {}
 
-  /** canActivate。 */
+  /** 公开路由直接放行；其余请求校验 Bearer 访问令牌、确认身份仍启用，并写入请求用户信息。 */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (
       typeof context.getHandler === 'function' &&

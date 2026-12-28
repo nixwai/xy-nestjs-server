@@ -1,16 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
 /** 角色公开信息。 */
 export class RoleResponseDto {
-  /** 唯一标识。 */
+  /** 角色主键。 */
   @ApiProperty({ type: String, description: '角色 ID。', example: '1' })
   id!: string;
-  /** 业务编码。 */
+  /** 角色编码。 */
   @ApiProperty({ type: String, description: '角色编码。', example: 'operator' })
   code!: string;
-  /** 名称。 */
+  /** 角色名称。 */
   @ApiProperty({ type: String, description: '角色名称。', example: '运营人员' })
   name!: string;
-  /** 资源描述。 */
+  /** 角色描述。 */
   @ApiProperty({
     type: String,
     nullable: true,

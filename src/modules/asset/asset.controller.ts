@@ -20,7 +20,6 @@ import {
 @ApiCommonResponses()
 @Controller('asset/folder')
 export class AssetController {
-  /** 创建当前实例。 */
   constructor(@Inject(AssetFolderService) private readonly folders: AssetFolderService) {}
 
   /** 查询当前操作者拥有的文件夹树。 */

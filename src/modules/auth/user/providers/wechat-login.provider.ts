@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CONFIG_KEYS } from '#/config/config.constants.js';
 
-/** 微信统一登录服务返回的安全身份字段。 */
+/** 微信登录返回的身份字段。 */
 export interface WechatLoginResult {
   /** 微信小程序 openId。 */
   openId: string;
@@ -28,10 +28,9 @@ export const WECHAT_LOGIN_PROVIDER = Symbol('WECHAT_LOGIN_PROVIDER');
 /** 通过微信 jscode2session 实现 uni.login 的服务端换票。 */
 @Injectable()
 export class UniWechatLoginProvider implements WechatLoginProvider {
-  /** 创建当前实例。 */
   constructor(@Inject(ConfigService) private readonly configService: ConfigService) {}
 
-  /** 使用一次性 code 换取 openId，不向业务层暴露 session_key。 */
+  /** 使用一次性 code 换取微信身份，不返回 session_key。 */
   async exchangeCode(code: string): Promise<WechatLoginResult> {
     const enabled = this.configService.get<boolean>(`${CONFIG_KEYS.wechat}.enabled`, false);
     const appId = this.configService.get<string>(`${CONFIG_KEYS.wechat}.appId`, '');
@@ -82,7 +81,7 @@ export class UniWechatLoginProvider implements WechatLoginProvider {
   }
 }
 
-/** 校验微信登录换票响应的最小安全结构。 */
+/** 校验微信登录换票响应中可选身份字段和错误码的字段类型。 */
 function isWechatSessionResponse(value: unknown): value is {
   openid?: string;
   unionid?: string;

@@ -20,7 +20,6 @@ import { RoleService } from './role.service.js';
 @Controller('role')
 @RootOnly()
 export class RoleController {
-  /** 创建当前实例。 */
   constructor(@Inject(RoleService) private readonly roleService: RoleService) {}
 
   /** 查询未软删除的角色列表。 */

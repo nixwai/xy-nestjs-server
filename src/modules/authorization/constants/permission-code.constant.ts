@@ -1,4 +1,4 @@
-/** 系统动态权限编码常量，键名使用大写下划线，值与权限注册表编码一致。 */
+/** 管理接口使用的动态权限编码集合。 */
 export const PermissionCode = {
   AUDIT_READ: 'system.audit.read',
   USER_READ: 'system.user.read',

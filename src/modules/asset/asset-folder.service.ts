@@ -24,10 +24,9 @@ import type {
   AssetFolderUpdateInput
 } from './types/index.js';
 
-/** 素材文件夹业务服务，统一处理层级、归属和数据范围。 */
+/** 维护素材文件夹的层级、归属和数据范围。 */
 @Injectable()
 export class AssetFolderService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(ASSET_FOLDER_REPOSITORY) private readonly folders: AssetFolderRepository,
     @Inject(ASSET_IMAGE_REPOSITORY) private readonly images: AssetImageRepository,
@@ -215,7 +214,7 @@ export class AssetFolderService {
     return { id: account.id, username: account.username };
   }
 
-  /** 同一拥有者、同一父级下的名称必须唯一。 */
+  /** 校验同一拥有者、同一父级下的文件夹名称未被占用。 */
   private async assertNameAvailable(
     ownerId: string,
     parentId: string | null,
@@ -227,7 +226,7 @@ export class AssetFolderService {
     }
   }
 
-  /** 操作他人文件夹需要全局素材管理权限。 */
+  /** 跨拥有者操作时校验全局素材管理权限。 */
   private async assertCrossOwnerPermission(actorId: string, ownerId: string): Promise<void> {
     if (ownerId !== actorId) await this.assertGlobalManagePermission(actorId);
   }

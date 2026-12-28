@@ -232,7 +232,6 @@ function rethrowDuplicate(error: unknown, resource: string): never {
 /** 通过 MySQL 仓储读写文章；锁定读取使用当前仓储所属的事务。 */
 @Injectable()
 export class TypeOrmArticleRepository implements ArticleStore {
-  /** 注入当前异步事务使用的数据库上下文。 */
   constructor(@Inject(TypeOrmTransactionContext) private readonly context: TypeOrmTransactionContext) {}
 
   private get articles(): Repository<ArticleEntity> {

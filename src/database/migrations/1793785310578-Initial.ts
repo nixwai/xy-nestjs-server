@@ -1,10 +1,10 @@
 import type { MigrationInterface, QueryRunner } from "typeorm";
-      /** 定义初始数据库结构迁移。 */
+      /** 初始数据库表和索引的迁移。 */
 export class Initial1793785310578 implements MigrationInterface {
-    /** 名称。 */
+    /** 迁移标识。 */
 name = 'Initial1793785310578'
 
-    /** 执行数据库迁移 */
+    /** 创建初始业务表和索引。 */
 public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`CREATE TABLE \`admin_role_assignment\` (\`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT, \`admin_id\` bigint UNSIGNED NOT NULL, \`role_id\` bigint UNSIGNED NOT NULL, \`gmt_create\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), \`gmt_modified\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), INDEX \`idx_admin_role_assignment_role_id\` (\`role_id\`), UNIQUE INDEX \`uk_admin_role_assignment_admin_id_role_id\` (\`admin_id\`, \`role_id\`), PRIMARY KEY (\`id\`)) ENGINE=InnoDB`);
         await queryRunner.query(`CREATE TABLE \`admin_session\` (\`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT, \`admin_id\` bigint UNSIGNED NOT NULL, \`session_family_id\` char(36) NOT NULL, \`token_hash\` char(64) NOT NULL, \`expires_at\` datetime NOT NULL, \`revoked_at\` datetime NULL, \`replaced_by_session_id\` bigint UNSIGNED NULL, \`gmt_create\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), \`gmt_modified\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), \`last_used_at\` datetime NULL, INDEX \`idx_admin_session_replaced_by_session_id\` (\`replaced_by_session_id\`), INDEX \`idx_admin_session_expires_at\` (\`expires_at\`), INDEX \`idx_admin_session_family_id\` (\`session_family_id\`), INDEX \`idx_admin_session_admin_id\` (\`admin_id\`), UNIQUE INDEX \`uk_admin_session_token_hash\` (\`token_hash\`), PRIMARY KEY (\`id\`)) ENGINE=InnoDB`);
@@ -16,7 +16,7 @@ public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`CREATE TABLE \`role_permission_assignment\` (\`id\` bigint UNSIGNED NOT NULL AUTO_INCREMENT, \`role_id\` bigint UNSIGNED NOT NULL, \`permission_id\` bigint UNSIGNED NOT NULL, \`gmt_create\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), \`gmt_modified\` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), INDEX \`idx_role_permission_assignment_permission_id\` (\`permission_id\`), UNIQUE INDEX \`uk_role_permission_assignment_role_id_permission_id\` (\`role_id\`, \`permission_id\`), PRIMARY KEY (\`id\`)) ENGINE=InnoDB`);
     }
 
-    /** 回滚数据库迁移 */
+    /** 删除初始业务表和索引。 */
 public async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`DROP INDEX \`uk_role_permission_assignment_role_id_permission_id\` ON \`role_permission_assignment\``);
         await queryRunner.query(`DROP INDEX \`idx_role_permission_assignment_permission_id\` ON \`role_permission_assignment\``);

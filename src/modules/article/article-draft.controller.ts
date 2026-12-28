@@ -28,7 +28,6 @@ import {
 @AdminOnly()
 @Controller('article/draft')
 export class ArticleDraftController {
-  /** 注入草稿应用服务。 */
   constructor(@Inject(ArticleDraftService) private readonly drafts: ArticleDraftService) {}
 
   /** 查询本人的草稿概要。 */

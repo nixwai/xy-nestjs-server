@@ -12,7 +12,6 @@ import { requirePublishedArticle } from './utils/article-state.util.js';
 /** 管理已发布文章的上下架状态及操作人快照。 */
 @Injectable()
 export class ArticleStatusService {
-  /** 注入文章事务、管理员、分类和资源地址能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ARTICLE_TRANSACTION_RUNNER) private readonly transactions: ArticleTransactionRunner,

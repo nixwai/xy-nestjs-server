@@ -1,10 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 /** 管理员操作审计记录。 */
 export class AuditLogResponseDto {
-  /** 唯一标识。 */
+  /** 审计记录主键。 */
   @ApiProperty({ type: String, description: '审计记录 ID。', example: '1' })
   id!: string;
-  /** 执行操作的管理员标识。 */
+  /** 操作者管理员主键，系统操作时为 null。 */
   @ApiProperty({
     type: String,
     nullable: true,
@@ -36,7 +36,7 @@ export class AuditLogResponseDto {
     example: '2'
   })
   targetId!: string | null;
-  /** 脱敏后的结构化变更详情。 */
+  /** 结构化变更摘要。 */
   @ApiProperty({
     type: 'object',
     additionalProperties: true,

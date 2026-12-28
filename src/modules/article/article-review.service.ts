@@ -14,10 +14,9 @@ import type { ArticleContent, ArticleVersionRecord } from './types/article.types
 import { assertPublishableContent, hashArticleContent } from './utils/article-content.util.js';
 import { assertArticleVersion, assertDraftRevision, assertNoPendingReview } from './utils/article-state.util.js';
 
-/** 管理文章审核提交、发布与驳回流程。 */
+/** 处理文章审核的提交、发布与驳回操作。 */
 @Injectable()
 export class ArticleReviewService {
-  /** 注入文章持久化、事务、管理员和分类能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ARTICLE_TRANSACTION_RUNNER) private readonly transactions: ArticleTransactionRunner,

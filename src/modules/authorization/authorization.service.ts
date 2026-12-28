@@ -7,7 +7,6 @@ import type { AdminAuthorization } from '../admin/types/authorization.types.js';
 /** 运行时授权判断服务。 */
 @Injectable()
 export class AuthorizationService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(AdminService) private readonly adminService: AdminService,
     @Inject(RoleService) private readonly roleService: RoleService,

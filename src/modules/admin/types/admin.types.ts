@@ -1,6 +1,6 @@
 /** 管理员账户持久化记录。 */
 export interface AdminRecord {
-  /** 唯一标识。 */
+  /** 管理员主键。 */
   id: string;
   /** 登录用户名。 */
   username: string;
@@ -22,7 +22,7 @@ export interface AdminRecord {
 
 /** 可对外公开的管理员信息，不包含密码和删除标记。 */
 export interface AdminPublicRecord {
-  /** 唯一标识。 */
+  /** 管理员主键。 */
   id: string;
   /** 登录用户名。 */
   username: string;

@@ -7,7 +7,7 @@ export interface AdminAuthorization {
   admin: AdminPublicRecord;
   /** 当前管理员拥有的角色列表。 */
   roles: RoleRecord[];
-  /** 当前身份可使用的权限编码列表。 */
+  /** 当前身份可使用的权限记录列表。 */
   permissions: PermissionRecord[];
 }
 

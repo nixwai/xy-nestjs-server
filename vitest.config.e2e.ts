@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
+/** 配置端到端测试的 Vitest 运行参数。 */
 export default defineConfig({
   resolve: {
     conditions: ['development'],

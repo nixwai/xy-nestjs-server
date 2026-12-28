@@ -137,7 +137,6 @@ function toDraftMetadata({
 /** 保存文章、版本和草稿，事务外只读已提交数据。 */
 @Injectable()
 export class InMemoryArticleRepository implements ArticleStore, ArticleTransactionRunner {
-  /** 注入与分类仓储共用的事务上下文。 */
   constructor(@Inject(MemoryTransactionContext) private readonly context: MemoryTransactionContext) {}
 
   private get state(): ArticleState {

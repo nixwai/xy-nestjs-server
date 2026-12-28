@@ -12,7 +12,6 @@ import { AdminLoginRequestDto, AdminPublicKeyResponseDto, AuthTokenResponseDto }
 @ApiCommonResponses()
 @Controller('auth')
 export class AdminAuthController {
-  /** 创建当前实例。 */
   constructor(
     @Inject(AdminAuthService) private readonly adminAuthService: AdminAuthService,
     @Inject(PasswordTransportService) private readonly passwordTransportService: PasswordTransportService

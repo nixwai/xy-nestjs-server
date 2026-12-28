@@ -7,7 +7,6 @@ import { decodeJson, encodeJson, isFiniteNumber, parseDuration } from '../utils/
 /** 生成和校验访问令牌。 */
 @Injectable()
 export class JwtTokenService {
-  /** 创建当前实例。 */
   constructor(@Inject(ConfigService) private readonly configService: ConfigService) {}
 
   /** 签发短期访问令牌。 */

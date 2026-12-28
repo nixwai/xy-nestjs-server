@@ -6,7 +6,6 @@ import type { OssConfig } from '#/config/config.types.js';
 /** 将资源存储 Key 转换为当前环境的公开访问地址。 */
 @Injectable()
 export class ResourceUrlService {
-  /** 创建当前实例。 */
   constructor(@Inject(ConfigService) private readonly configService: ConfigService) {}
 
   /** 根据配置生成公开资源 URL。 */

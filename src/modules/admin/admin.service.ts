@@ -11,7 +11,6 @@ import type { PageResult } from '#/common/types/index.js';
 /** 管理员账户应用服务。 */
 @Injectable()
 export class AdminService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(ADMIN_REPOSITORY) private readonly repository: AdminRepository,
     @Inject(RoleService) private readonly roleService: RoleService,
@@ -20,7 +19,7 @@ export class AdminService {
     private readonly transactionRunner: AdminTransactionRunner
   ) {}
 
-  /** 查询管理员。 */
+  /** 按 ID 查询未软删除的管理员。 */
   findById(id: string): Promise<AdminRecord | null> {
     return this.repository.findById(id);
   }
@@ -30,7 +29,7 @@ export class AdminService {
     return this.repository.findByUsername(username);
   }
 
-  /** 查询管理员列表。 */
+  /** 分页查询未软删除的管理员并附带角色 ID。 */
   async listAdmins(query: AdminListQueryDto = new AdminListQueryDto()): Promise<PageResult<AdminPublicRecord>> {
     const result = await this.repository.list(query);
     const roleIds = await this.repository.listRoleIdsByAdminIds(result.items.map(item => item.id));
@@ -40,7 +39,7 @@ export class AdminService {
     };
   }
 
-  /** 查询当前管理员。 */
+  /** 查询当前管理员的公开信息与角色 ID。 */
   async getMe(id: string): Promise<AdminPublicRecord> {
     const item = await this.repository.findById(id);
     if (!item) {
@@ -49,7 +48,7 @@ export class AdminService {
     return this.toPublic(item, await this.repository.listRoleIds(id));
   }
 
-  /** 创建管理员。 */
+  /** 创建管理员；创建根管理员时校验当前密码，非根管理员在角色存在时绑定 operator 角色。 */
   async createAdmin(actorId: string, body: AdminCreateRequestDto): Promise<AdminPublicRecord> {
     if (body.isRoot && !body.currentPassword) {
       throw new BadRequestException('创建根管理员必须验证当前密码');
@@ -81,7 +80,7 @@ export class AdminService {
     return this.toPublic(item, await this.repository.listRoleIds(item.id));
   }
 
-  /** 更新管理员。 */
+  /** 更新管理员资料或状态；目标为根管理员、设置根管理员或修改密码时校验当前密码，并阻止停用或降级最后一名启用的根管理员。 */
   async updateAdmin(actorId: string, body: AdminUpdateRequestDto): Promise<AdminPublicRecord> {
     const target = await this.repository.findById(body.id);
     if (!target) {
@@ -122,7 +121,7 @@ export class AdminService {
     return this.toPublic(item, await this.repository.listRoleIds(item.id));
   }
 
-  /** 重置管理员密码。 */
+  /** 校验当前管理员密码后重置目标管理员密码。 */
   async resetAdminPassword(
     actorId: string,
     id: string,
@@ -147,7 +146,7 @@ export class AdminService {
     return this.toPublic(item, await this.repository.listRoleIds(item.id));
   }
 
-  /** 删除管理员。 */
+  /** 软删除管理员；校验当前密码，并阻止删除最后一名启用的根管理员。 */
   async softDeleteAdmin(actorId: string, id: string, currentPassword: string): Promise<null> {
     const target = await this.repository.findById(id);
     if (!target) {
@@ -168,7 +167,7 @@ export class AdminService {
     return null;
   }
 
-  /** 绑定角色。 */
+  /** 为管理员绑定角色并记录审计。 */
   async bindRole(actorId: string, adminId: string, roleId: string): Promise<null> {
     if (!(await this.repository.findById(adminId))) {
       throw new NotFoundException('管理员不存在');
@@ -187,7 +186,7 @@ export class AdminService {
     return null;
   }
 
-  /** 解绑角色。 */
+  /** 解除管理员角色绑定并记录审计。 */
   async unbindRole(actorId: string, adminId: string, roleId: string): Promise<null> {
     if (!(await this.repository.findById(adminId))) {
       throw new NotFoundException('管理员不存在');
@@ -211,23 +210,23 @@ export class AdminService {
     return this.repository.create({ ...input, isRoot: true });
   }
 
-  /** 校验管理员密码。 */
+  /** 校验管理员密码是否匹配已保存的 scrypt 密码哈希。 */
   async verifyPassword(adminId: string, password: string): Promise<boolean> {
     const item = await this.repository.findById(adminId);
     return Boolean(item && (await verifyPassword(password, item.passwordHash, item.passwordSalt)));
   }
 
-  /** 查询管理员角色 ID。 */
+  /** 查询管理员已绑定的角色 ID。 */
   listAdminRoleIds(adminId: string): Promise<string[]> {
     return this.repository.listRoleIds(adminId);
   }
 
-  /** 批量查询管理员角色 ID。 */
+  /** 批量查询管理员已绑定的角色 ID。 */
   listAdminRoleIdsByAdminIds(adminIds: string[]): Promise<Map<string, string[]>> {
     return this.repository.listRoleIdsByAdminIds(adminIds);
   }
 
-  /** toPublic。 */
+  /** 将管理员记录转换为公开结构，并复制角色 ID 列表。 */
   private toPublic(item: AdminRecord, roleIds: string[]): AdminPublicRecord {
     return {
       id: item.id,

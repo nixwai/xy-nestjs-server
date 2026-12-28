@@ -40,7 +40,6 @@ class ArticlePublicNotFoundFilter implements ExceptionFilter<NotFoundException> 
 @Public()
 @Controller('article/public')
 export class ArticlePublicController {
-  /** 注入公开文章查询服务。 */
   constructor(@Inject(ArticlePublicQueryService) private readonly articles: ArticlePublicQueryService) {}
 
   /** 查询已上架文章的公开卡片。 */

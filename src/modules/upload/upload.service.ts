@@ -41,7 +41,7 @@ export class UploadService {
     return UPLOAD_MEMORY_BUDGET;
   }
 
-  /** 上传单张图片并返回内部结果，控制器负责映射公开字段。 */
+  /** 上传单张图片并返回包含内部存储 Key 的上传结果。 */
   async uploadImage(
     file: UploadImageFile,
     category = DEFAULT_CATEGORY,

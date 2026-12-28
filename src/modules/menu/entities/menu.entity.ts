@@ -1,10 +1,10 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-/** 定义 MenuEntity。 */
+/** 菜单目录持久化记录。 */
 @Entity({ name: 'menu' })
 @Index('uk_menu_menu_key', ['menuKey'], { unique: true })
 @Index('idx_menu_parent_key', ['parentKey'])
 export class MenuEntity {
-  /** 唯一标识。 */
+  /** 菜单主键。 */
   @PrimaryGeneratedColumn({ type: 'bigint', unsigned: true }) id!: string;
   /** 菜单稳定标识。 */
   @Column({ name: 'menu_key', type: 'varchar', length: 128 }) menuKey!: string;

@@ -106,7 +106,7 @@ async function readHidden(prompt: string): Promise<string> {
   input.setRawMode(true);
   return new Promise((resolve, reject) => {
     let value = '';
-    /** 处理初始化数据 */
+    /** 处理终端原始输入字符：回车提交，Ctrl+C 取消，退格删除。 */
     const onData = (chunk: Buffer) => {
       const character = chunk.toString('utf8');
       if (character === '\r' || character === '\n') {

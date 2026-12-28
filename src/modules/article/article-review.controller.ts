@@ -24,7 +24,6 @@ import {
 @AdminOnly()
 @Controller('article/review')
 export class ArticleReviewController {
-  /** 注入审核查询与审核操作能力。 */
   constructor(
     @Inject(ArticleReviewQueryService) private readonly queries: ArticleReviewQueryService,
     @Inject(ArticleReviewService) private readonly reviews: ArticleReviewService

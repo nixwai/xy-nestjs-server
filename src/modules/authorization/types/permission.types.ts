@@ -1,18 +1,18 @@
 /** 权限目录中的权限记录。 */
 export interface PermissionRecord {
-  /** 唯一标识。 */
+  /** 权限主键。 */
   id: string;
-  /** 业务编码。 */
+  /** 权限编码。 */
   code: string;
-  /** 名称。 */
+  /** 权限名称。 */
   name: string;
-  /** 资源描述。 */
+  /** 权限描述。 */
   description: string | null;
-  /** 业务分类。 */
+  /** 权限分类。 */
   category: string;
   /** 权限是否允许分配给角色。 */
   isAssignable: boolean;
-  /** 角色是否受系统保护。 */
+  /** 权限是否受系统保护。 */
   isProtected: boolean;
   /** 是否启用。 */
   isActive: boolean;
@@ -20,9 +20,9 @@ export interface PermissionRecord {
 
 /** 权限注册表维护的权限定义，不包含数据库保存的启用状态。 */
 export type RegisteredPermission = Omit<PermissionRecord, 'id' | 'isActive'>;
-/** 启动同步可对齐的代码维护字段，权限编码是身份标识不参与修改。 */
+/** 权限定义字段更新输入，不包含权限编码。 */
 export type PermissionDefinitionPatch = Partial<Omit<RegisteredPermission, 'code'>>;
-/** 权限创建输入，编码和分类等代码维护字段由权限注册表提供。 */
+/** 权限创建输入，包含完整权限定义。 */
 export type PermissionCreateInput = Omit<PermissionRecord, 'id'>;
 /** 按分类分组的权限目录。 */
 export interface PermissionGroup {

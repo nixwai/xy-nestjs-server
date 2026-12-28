@@ -27,7 +27,6 @@ import {
 @ApiCommonResponses()
 @Controller('asset/image')
 export class AssetImageController {
-  /** 创建当前实例。 */
   constructor(
     @Inject(AssetImageService) private readonly images: AssetImageService,
     @Inject(ResourceUrlService) private readonly resourceUrls: ResourceUrlService

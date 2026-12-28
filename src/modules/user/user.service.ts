@@ -14,16 +14,15 @@ import type {
 } from './types/user.types.js';
 import type { PageResult } from '#/common/types/index.js';
 
-/** 微信用户应用服务。 */
+/** 用户资料与微信登录应用服务。 */
 @Injectable()
 export class UserService {
-  /** 创建当前实例。 */
   constructor(
     @Inject(USER_REPOSITORY) private readonly repository: UserRepository,
     @Inject(AuditService) private readonly auditService: AuditService
   ) {}
 
-  /** 按主键查询用户。 */
+  /** 按 ID 查询未软删除用户。 */
   findById(id: string): Promise<UserRecord | null> {
     return this.repository.findById(id);
   }

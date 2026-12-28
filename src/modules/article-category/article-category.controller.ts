@@ -21,7 +21,6 @@ import { ArticleCategoryPageResponseDto, ArticleCategoryResponseDto } from './dt
 @AdminOnly()
 @Controller('article/category')
 export class ArticleCategoryController {
-  /** 注入分类应用服务。 */
   constructor(@Inject(ArticleCategoryService) private readonly categories: ArticleCategoryService) {}
 
   /** 分页查询公共分类。 */

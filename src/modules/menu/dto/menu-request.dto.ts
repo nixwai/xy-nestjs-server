@@ -8,7 +8,7 @@ const orderValidation = createValidationMessages('菜单排序');
 const isActiveValidation = createValidationMessages('启用状态');
 /** 菜单展示配置更新请求。 */
 export class MenuUpdateRequestDto {
-  /** 唯一标识。 */
+  /** 菜单主键。 */
   @ApiProperty({ type: String })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })
@@ -35,7 +35,7 @@ export class MenuUpdateRequestDto {
 
 /** 菜单启停请求。 */
 export class MenuStatusRequestDto {
-  /** 唯一标识。 */
+  /** 菜单主键。 */
   @ApiProperty({ type: String })
   @IsString({ message: idValidation.isString })
   @IsNotEmpty({ message: idValidation.isNotEmpty })

@@ -18,7 +18,9 @@ export class UploadFailedItemResponseDto {
 
 /** 批量图片上传结果。 */
 export class BatchUploadResultDto {
+  /** 成功上传的图片结果列表。 */
   @ApiProperty({ type: [UploadImageResponseDto] }) success!: UploadImageResponseDto[];
+  /** 失败明细列表。 */
   @ApiProperty({ type: [UploadFailedItemResponseDto] }) failed!: UploadFailedItemResponseDto[];
   @ApiProperty({ type: Number, description: '总文件数。' }) totalCount!: number;
   @ApiProperty({ type: Number, description: '成功数量。' }) successCount!: number;

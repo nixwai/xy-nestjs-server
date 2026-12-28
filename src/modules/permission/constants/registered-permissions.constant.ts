@@ -183,7 +183,7 @@ export const REGISTERED_PERMISSION_GROUPS: readonly RegisteredPermissionGroup[] 
   }
 ];
 
-/** 将分组注册表铺平为权限定义，供启动同步和一致性校验消费。 */
+/** 将分组注册表转换为扁平权限定义列表。 */
 export const REGISTERED_PERMISSIONS: RegisteredPermission[] = REGISTERED_PERMISSION_GROUPS.flatMap(group =>
   group.permissions.map(permission => ({ ...permission, category: group.category }))
 );

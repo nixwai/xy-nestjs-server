@@ -12,7 +12,6 @@ import { toClientArticleHtml, toPublicArticleImageUrl } from './utils/article-co
 export class ArticlePublicQueryService {
   private readonly logger = new Logger(ArticlePublicQueryService.name);
 
-  /** 注入文章存储与公开图片地址生成能力。 */
   constructor(
     @Inject(ARTICLE_STORE) private readonly store: ArticleStore,
     @Inject(ResourceUrlService) private readonly urls: ResourceUrlService

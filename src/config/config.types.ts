@@ -33,7 +33,7 @@ export interface DatabaseConfig {
   password: string;
   /** 数据库名称。 */
   database: string;
-  /** 是否允许 ORM 自动同步结构，当前必须为 false。 */
+  /** 是否允许 TypeORM 自动同步表结构；配置校验仅接受 false。 */
   synchronize: boolean;
 }
 
@@ -69,9 +69,9 @@ export interface OssConfig {
   region: string;
   /** OSS Bucket 名称。 */
   bucket: string;
-  /** AccessKey ID。 */
+  /** OSS 访问密钥 ID。 */
   accessKeyId: string;
-  /** AccessKey Secret。 */
+  /** OSS 访问密钥 Secret。 */
   accessKeySecret: string;
   /** 对外访问地址，可配置 OSS、CDN 或自定义域名。 */
   publicBaseUrl: string;

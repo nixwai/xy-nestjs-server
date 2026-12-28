@@ -10,7 +10,6 @@ import { HealthService } from './health.service.js';
 @Controller('health')
 @Public()
 export class HealthController {
-  /** 创建当前实例。 */
   constructor(@Inject(HealthService) private readonly healthService: HealthService) {}
 
   /** 返回应用进程存活状态。 */

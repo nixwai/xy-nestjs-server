@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 /** 应用存活检查响应数据。 */
 export class HealthResponseDto {
-  /** 当前状态。 */
+  /** 服务存活状态。 */
   @ApiProperty({
     type: String,
     enum: ['ok'],
@@ -20,7 +20,7 @@ export class HealthResponseDto {
 
 /** 应用依赖就绪检查响应数据。 */
 export class ReadinessResponseDto {
-  /** 当前状态。 */
+  /** 应用就绪状态。 */
   @ApiProperty({
     type: String,
     enum: ['ready', 'not_ready'],

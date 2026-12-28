@@ -25,7 +25,6 @@ function toPageQuery(query: PageQueryDto): { page: number; pageSize: number; ski
 /** 使用 TypeORM 保存素材图片。 */
 @Injectable()
 export class TypeOrmAssetImageRepository implements AssetImageRepository {
-  /** 创建当前实例。 */
   constructor(@InjectRepository(AssetImageEntity) private readonly images: Repository<AssetImageEntity>) {}
 
   /** 按直属文件夹分页查询有效图片。 */
@@ -46,7 +45,7 @@ export class TypeOrmAssetImageRepository implements AssetImageRepository {
     );
   }
 
-  /** 在指定文件夹集合内按图片原始文件名分页搜索，名称匹配不区分大小写。 */
+  /** 在指定文件夹集合内按当前图片文件名分页搜索，名称匹配不区分大小写。 */
   async search(query: AssetImageFolderSearchQuery): Promise<PageResult<AssetImageRecord>> {
     const pageQuery = toPageQuery(query);
     if (!query.folderIds.length) {

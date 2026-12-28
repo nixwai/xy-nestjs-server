@@ -10,7 +10,6 @@ import type { UserCreateInput, UserRecord, UserUpdateInput, UserWechatIdentityIn
 /** 使用 TypeORM 保存微信用户。 */
 @Injectable()
 export class TypeOrmUserRepository implements UserRepository {
-  /** 创建当前实例。 */
   constructor(@InjectRepository(UserEntity) private readonly users: Repository<UserEntity>) {}
 
   /** 按主键查询用户。 */

@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
-/** 微信用户刷新令牌会话数据。 */
+/** 用户刷新令牌会话数据。 */
 @Entity({ name: 'user_session' })
 @Index('uk_user_session_token_hash', ['tokenHash'], { unique: true })
 @Index('idx_user_session_user_id', ['userId'])

@@ -15,7 +15,6 @@ import {
 /** 对业务路由执行统一授权判断。 */
 @Injectable()
 export class RbacGuard implements CanActivate {
-  /** 创建当前实例。 */
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(AuthorizationService) private readonly authorizationService: AuthorizationService

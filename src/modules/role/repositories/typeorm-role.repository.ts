@@ -13,7 +13,6 @@ import type { RoleRepository } from './role-repository.port.js';
 /** 使用 TypeORM 保存角色及其权限关系。 */
 @Injectable()
 export class TypeOrmRoleRepository implements RoleRepository {
-  /** 创建当前实例。 */
   constructor(
     @InjectRepository(RoleEntity)
     private readonly roles: Repository<RoleEntity>,
@@ -23,7 +22,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     private readonly adminRoles: Repository<AdminRoleAssignmentEntity>
   ) {}
 
-  /** 查询记录列表 */
+  /** 按筛选条件分页查询未软删除角色，按创建时间和 ID 倒序返回。 */
   async list(query: RoleListQueryDto = new RoleListQueryDto()): Promise<PageResult<RoleRecord>> {
     const builder = this.roles
       .createQueryBuilder('role')
@@ -55,13 +54,13 @@ export class TypeOrmRoleRepository implements RoleRepository {
     };
   }
 
-  /** 按标识查询记录 */
+  /** 按角色主键查询未软删除角色。 */
   async findById(id: string): Promise<RoleRecord | null> {
     const item = await this.roles.findOne({ where: { id } });
     return item ? (await this.toRecords([item]))[0] : null;
   }
 
-  /** 按标识批量查询记录 */
+  /** 按输入 ID 顺序批量查询未软删除角色，跳过不存在的记录。 */
   async findByIds(ids: string[]): Promise<RoleRecord[]> {
     if (!ids.length) {
       return [];
@@ -74,13 +73,13 @@ export class TypeOrmRoleRepository implements RoleRepository {
     });
   }
 
-  /** 按编码查询记录 */
+  /** 按角色编码查询未软删除角色。 */
   async findByCode(code: string): Promise<RoleRecord | null> {
     const item = await this.roles.findOne({ where: { code } });
     return item ? (await this.toRecords([item]))[0] : null;
   }
 
-  /** 创建记录 */
+  /** 创建角色；角色编码重复时抛出 DomainConflictError。 */
   async create(input: RoleCreateInput): Promise<RoleRecord> {
     try {
       const item = await this.roles.save(
@@ -102,14 +101,14 @@ export class TypeOrmRoleRepository implements RoleRepository {
     }
   }
 
-  /** 更新记录 */
+  /** 更新角色；角色不存在时抛出 DomainNotFoundError。 */
   async update(id: string, input: RoleUpdateInput): Promise<RoleRecord> {
     const item = await this.findEntityOrThrow(id);
     this.roles.merge(item, input);
     return this.toRecord(await this.roles.save(item));
   }
 
-  /** 软删除记录 */
+  /** 软删除角色，并移除其权限和管理员角色关系。 */
   async softDelete(id: string): Promise<void> {
     await this.roles.manager.transaction(async manager => {
       const roles = manager.getRepository(RoleEntity);
@@ -125,7 +124,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     });
   }
 
-  /** 批量为角色绑定权限 */
+  /** 批量为角色绑定权限；角色不存在时抛出 DomainNotFoundError，权限关系重复时抛出 DomainConflictError。 */
   async bindPermissions(roleId: string, permissionIds: string[]): Promise<void> {
     await this.findEntityOrThrow(roleId);
     const uniquePermissionIds = [...new Set(permissionIds)];
@@ -149,7 +148,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     }
   }
 
-  /** 批量解除角色权限绑定，不检查权限目录是否仍存在 */
+  /** 批量解除角色权限绑定，不校验权限目录，忽略不存在的绑定。 */
   async unbindPermissions(roleId: string, permissionIds: string[]): Promise<void> {
     await this.findEntityOrThrow(roleId);
     const uniquePermissionIds = [...new Set(permissionIds)];
@@ -157,7 +156,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     await this.rolePermissions.delete({ roleId, permissionId: In(uniquePermissionIds) });
   }
 
-  /** findEntityOrThrow。 */
+  /** 按 ID 获取角色实体，不存在时抛出 DomainNotFoundError。 */
   private async findEntityOrThrow(id: string): Promise<RoleEntity> {
     const item = await this.roles.findOne({ where: { id } });
     if (!item) {
@@ -166,7 +165,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     return item;
   }
 
-  /** toRecords。 */
+  /** 批量加载角色权限关系并转换为角色领域记录。 */
   private async toRecords(items: RoleEntity[]): Promise<RoleRecord[]> {
     if (!items.length) {
       return [];
@@ -182,7 +181,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     return items.map(item => this.toRecord(item, permissionIds.get(String(item.id)) ?? []));
   }
 
-  /** 将实体转换为领域记录 */
+  /** 将 TypeORM 角色实体映射为领域记录。 */
   private toRecord(item: RoleEntity, permissionIds: string[] = []): RoleRecord {
     return {
       id: String(item.id),
@@ -197,7 +196,7 @@ export class TypeOrmRoleRepository implements RoleRepository {
     };
   }
 
-  /** isDuplicate。 */
+  /** 判断异常是否为 MySQL 唯一键冲突。 */
   private isDuplicate(error: unknown): boolean {
     return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ER_DUP_ENTRY';
   }
